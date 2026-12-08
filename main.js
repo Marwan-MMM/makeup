@@ -26,6 +26,8 @@
     chevRight: '<path d="m9 18 6-6-6-6"/>',
     chevLeft: '<path d="m15 18-6-6 6-6"/>',
     arrowRight: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>',
+    chevronUp: '<path d="m18 15-6-6-6 6"/>',   /* Run 20: manual ordering */
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',  /* Run 20: manual ordering */
     arrowLeft: '<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',
     trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6M14 11v6"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
@@ -105,8 +107,8 @@
         (opts.typeInput ?
           '<input class="input confirm-input" type="text" autocomplete="off" placeholder="' + esc(opts.typeText || '') + '">' : '') +
         '<div class="modal-actions">' +
-        '<button class="btn btn-ghost" data-act="cancel">' + esc(opts.cancelLabel || I.t('ad_cancel')) + '</button>' +
-        '<button class="btn ' + (opts.danger ? 'btn-danger' : 'btn-primary') + '" data-act="ok">' + esc(opts.okLabel || I.t('ad_save')) + '</button>' +
+        '<button class="btn btn-ghost b-modal-cancel" data-act="cancel">' + esc(opts.cancelLabel || I.t('ad_cancel')) + '</button>' +
+        '<button class="btn ' + (opts.danger ? 'btn-danger b-modal-danger' : 'btn-primary b-modal-ok') + '" data-act="ok">' + esc(opts.okLabel || I.t('ad_save')) + '</button>' +
         '</div></div>';
       document.body.appendChild(back);
       document.body.classList.add('no-scroll');
@@ -196,8 +198,8 @@
       '<h3 class="modal-title">' + esc(I.t('share_title')) + '</h3>' +
       '<p class="modal-text">' + esc(DB.locName(p)) + '</p>' +
       '<div class="modal-actions">' +
-      '<button type="button" class="btn btn-ghost" data-share-wa>' + icon('whatsapp', 16) + I.t('share_wa') + '</button>' +
-      '<button type="button" class="btn btn-primary" data-share-copy>' + icon('copy', 16) + I.t('share_copy') + '</button>' +
+      '<button type="button" class="btn btn-ghost b-share-wa" data-share-wa>' + icon('whatsapp', 16) + I.t('share_wa') + '</button>' +
+      '<button type="button" class="btn btn-primary b-share-copy" data-share-copy>' + icon('copy', 16) + I.t('share_copy') + '</button>' +
       '</div></div>';
     document.body.appendChild(back);
     document.body.classList.add('no-scroll');
@@ -394,10 +396,15 @@
     return phHtml(name || 'BB', seed || 0);
   }
 
+  /* Run 22: availability is ONE rule app-wide (DB.effectiveStock) — for
+     products with shades the combined ACTIVE shade stock decides and the
+     disabled main stock field is ignored; products without shades keep
+     the main stock field. */
   function stockLabel(p) {
-    if (p.stock <= 0) return '<span class="stock-dot dot-out"></span>' + I.t('out_of_stock');
-    if (p.stock <= p.lowThreshold) {
-      return '<span class="stock-dot dot-low"></span>' + I.t('low_stock', { n: p.stock });
+    var stock = DB.effectiveStock(p);
+    if (stock <= 0) return '<span class="stock-dot dot-out"></span>' + I.t('out_of_stock');
+    if (stock <= p.lowThreshold) {
+      return '<span class="stock-dot dot-low"></span>' + I.t('low_stock', { n: stock });
     }
     return '<span class="stock-dot dot-ok"></span>' + I.t('in_stock');
   }
@@ -408,7 +415,7 @@
     var badges = '';
     if (p.onSale) badges += '<span class="badge badge-off">' + I.t('off_badge', { p: p.pct }) + '</span>';
     if (p.bestseller) badges += '<span class="badge badge-best">' + I.t('bestseller_badge') + '</span>';
-    if (p.stock <= 0) badges += '<span class="badge badge-out">' + I.t('sold_out_badge') + '</span>';
+    if (DB.effectiveStock(p) <= 0) badges += '<span class="badge badge-out">' + I.t('sold_out_badge') + '</span>';
 
     /* Shade quick-picks: active shades in admin display order (already
        mapped by the data layer). Each chip deep-links to the product
@@ -547,6 +554,23 @@
     { key: 'perfumes', label: 'nav_perfumes', href: 'shop.html?cat=perfumes', match: function (u) { return u.pathname.endsWith('/shop.html') && u.search.indexOf('cat=perfumes') !== -1; } },
     { key: 'flash', label: 'nav_flash', href: 'shop.html?cat=flash', match: function (u) { return u.pathname.endsWith('/shop.html') && u.search.indexOf('cat=flash') !== -1; } }
   ];
+
+  function wordmarkHtml(s) {
+    var name = I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en || 'Blush Beauty') : (s.brand_name_en || s.brand_name_ar || 'Blush Beauty');
+    var words = String(name).trim().split(/\s+/);
+    var main = words.shift() || 'Blush';
+    var sub = words.join(' ') || 'Beauty';
+    return '<span class="brand-main">' + esc(main) + '</span><span class="brand-sub">' + esc(sub) + '</span>';
+  }
+  /* Run 19: the wordmark follows the active language immediately — the
+     saved ARABIC business name appears as soon as the UI switches to AR. */
+  window.addEventListener('bb:lang', function () {
+    var s = (window.BB_BRAND && BB_BRAND.cached()) || {};
+    var slot = document.querySelector('[data-brand-slot]');
+    if (slot) slot.innerHTML = wordmarkHtml(s);
+    var foot = document.querySelector('.foot-logo');
+    if (foot) foot.innerHTML = wordmarkHtml(s);
+  });
 
   function renderHeader() {
     var host = document.getElementById('site-header');
@@ -730,6 +754,13 @@
       markActiveNav();
     });
 
+    /* Run 19: the wordmark is pre-filled from the PERSISTENT settings
+       cache synchronously (brand.js) — the saved business name renders
+       before first paint and "Blush Beauty" never flashes. */
+    var preSlot = host.querySelector('[data-brand-slot]');
+    if (preSlot && window.BB_BRAND && window.BB_BRAND.cached()) {
+      preSlot.innerHTML = wordmarkHtml(window.BB_BRAND.cached());
+    }
     /* brand + demo banner from settings. The wordmark ALWAYS keeps its
        two-part typography ("Blush" large, "Beauty" small): the old code
        collapsed the configured name into ONE brand-main span (or replaced
@@ -738,11 +769,7 @@
     DB.getSettings().then(function (s) {
       var slot = host.querySelector('[data-brand-slot]');
       if (!slot) return;
-      var name = I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en || 'Blush Beauty') : (s.brand_name_en || s.brand_name_ar || 'Blush Beauty');
-      var words = String(name).trim().split(/\s+/);
-      var main = words.shift() || 'Blush';
-      var sub = words.join(' ') || 'Beauty';
-      slot.innerHTML = '<span class="brand-main">' + esc(main) + '</span><span class="brand-sub">' + esc(sub) + '</span>';
+      slot.innerHTML = wordmarkHtml(s);
     }).catch(function () { /* keep default wordmark */ });
 
     if (DB.mode === 'demo') {
@@ -786,7 +813,7 @@
     host.innerHTML =
       '<div class="container footer-grid">' +
       '<div class="foot-brand">' +
-      '<p class="foot-logo"><span class="brand-main">BLUSH</span><span class="brand-sub">BEAUTY</span></p>' +
+      '<p class="foot-logo">' + wordmarkHtml(window.BB_BRAND && window.BB_BRAND.cached() ? window.BB_BRAND.cached() : {}) + '</p>' +
       '<p class="foot-about" data-foot-about></p>' +
       '</div>' +
       '<div class="foot-col">' +
@@ -815,10 +842,11 @@
           ? (s.tagline_ar || s.tagline_en || '')
           : (s.tagline_en || s.tagline_ar || '')) || I.t('ft_about_default');
 
+        /* Run 20: keep the two-part wordmark typography consistent with the
+           navbar (the old single-span overwrite collapsed the name). */
         var brandSlot = host.querySelector('.foot-logo');
-        var bname = I.lang === 'ar' ? (s.brand_name_ar || 'BLUSH') : (s.brand_name_en || 'BLUSH');
-        if (s.brand_name_en || s.brand_name_ar) {
-          brandSlot.innerHTML = '<span class="brand-main">' + esc(bname) + '</span>';
+        if (brandSlot && (s.brand_name_en || s.brand_name_ar)) {
+          brandSlot.innerHTML = wordmarkHtml(s);
         }
 
         var care = host.querySelector('[data-foot-care]');
@@ -847,10 +875,21 @@
         follow.innerHTML = followHtml;
 
         var rights = host.querySelector('[data-foot-rights]');
-        rights.textContent = I.t('ft_rights', { y: new Date().getFullYear() });
+        /* Run 20: the footer copyright is a public-facing brand identity
+         location — it follows the configured business name. */
+      var brandForRights = (window.BB_BRAND && BB_BRAND.brandName(BB_BRAND.cached(), I.lang)) || null;
+      var live = brandForRights;
+      if (!live && s && (s.brand_name_en || s.brand_name_ar)) {
+        live = I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en) : (s.brand_name_en || s.brand_name_ar);
+      }
+      rights.textContent = I.t('ft_rights', { y: new Date().getFullYear(), brand: live || 'Blush Beauty' });
       }).catch(function () {
         var rights = host.querySelector('[data-foot-rights]');
-        if (rights) rights.textContent = I.t('ft_rights', { y: new Date().getFullYear() });
+        if (rights) {
+          var liveName = (window.BB_BRAND && BB_BRAND.brandName(BB_BRAND.cached(), I.lang)) ||
+            (s && (I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en) : (s.brand_name_en || s.brand_name_ar))) || 'Blush Beauty';
+          rights.textContent = I.t('ft_rights', { y: new Date().getFullYear(), brand: liveName });
+        }
         var care = host.querySelector('[data-foot-care]');
         if (care && care.querySelectorAll('a, p').length <= 1) {
           care.innerHTML = '<h3 class="foot-title">' + I.t('ft_care') + '</h3><p class="foot-muted">' + I.t('ft_cod_note') + '</p>';
@@ -961,7 +1000,7 @@
     back.className = 'bb-popup-backdrop';
     back.innerHTML =
       '<div class="bb-popup' + (hasImage && hasText ? ' has-image' : '') + (hasImage && !hasText ? ' is-image-only' : '') + '" role="dialog" aria-modal="true">' +
-      '<button type="button" class="bb-popup-x icon-btn" aria-label="' + esc(I.t('close')) + '">' + icon('x', 20) + '</button>' +
+      '<button type="button" class="bb-popup-x icon-btn b-close-x" aria-label="' + esc(I.t('close')) + '">' + icon('x', 20) + '</button>' +
       (hasImage ? '<div class="bb-popup-media"><img src="' + esc(cfg.popup_image_url) + '" alt="' +
         esc(I.lang === 'ar' ? (cfg.popup_title_ar || cfg.popup_title_en || '') : (cfg.popup_title_en || cfg.popup_title_ar || '')) + '" decoding="async"></div>' : '') +
       (hasText ? '<div class="bb-popup-body">' +
@@ -974,7 +1013,7 @@
         (cfg.popup_discount_en || cfg.popup_discount_ar ? '<p class="bb-popup-discount">' +
           esc(I.lang === 'ar' ? (cfg.popup_discount_ar || cfg.popup_discount_en) : (cfg.popup_discount_en || cfg.popup_discount_ar)) + '</p>' : '') +
         (cfg.popup_cta_text_en || cfg.popup_cta_text_ar || cfg.popup_cta_url ?
-          '<a class="btn btn-primary bb-popup-cta" href="' + esc(safeHref(cfg.popup_cta_url)) + '">' +
+          '<a class="btn btn-primary b-popup-cta bb-popup-cta" href="' + esc(safeHref(cfg.popup_cta_url)) + '">' +
           esc(I.lang === 'ar' ? (cfg.popup_cta_text_ar || cfg.popup_cta_text_en || I.t('banner_cta')) : (cfg.popup_cta_text_en || cfg.popup_cta_text_ar || I.t('banner_cta'))) + '</a>' : '') +
         '</div>' : '') +
       '</div>';
@@ -1072,7 +1111,7 @@
       var fab = document.createElement('button');
       fab.type = 'button';
       fab.id = WHEEL_FAB_ID;
-      fab.className = 'bb-wheel-fab';
+      fab.className = 'bb-wheel-fab b-wheel-fab';
       fab.setAttribute('aria-label', I.t('wheel_fab'));
       fab.innerHTML = icon('gift', 22) + '<span>' + esc(I.t('wheel_fab')) + '</span>';
       fab.addEventListener('click', function () { openWheelModal(st, segs); });
@@ -1080,14 +1119,51 @@
     }).catch(function () { /* optional feature — skip silently */ });
   }
 
+  /* Run 16: the fallback palette is themeable (wheel-palette-1..6) —
+       the per-prize colours from the admin stay authoritative. */
+  function wheelTones() {
+    var tones = ['#F72585', '#B5179E', '#7209B7', '#560BAD', '#F8E9F1', '#FFB3C6'];
+    try {
+      var cs = getComputedStyle(document.documentElement);
+      for (var ti = 0; ti < 6; ti++) {
+        var tv = cs.getPropertyValue('--t-wheel-palette-' + (ti + 1)).trim();
+        if (tv) tones[ti] = tv;
+      }
+    } catch (e) { /* keep captured defaults */ }
+    return tones;
+  }
+
+  /* Run 16: the fallback palette is themeable (wheel-palette-1..6).
+     wheel_public_state() injects the ORIGINAL per-position default tones
+     server-side for prizes without a configured colour — wheelSegColor()
+     treats those as "unset" and substitutes the themed tone for the same
+     position. Admin-configured prize colours stay authoritative. */
+  var WHEEL_DEFAULT_TONES = ['#F72585', '#B5179E', '#7209B7', '#560BAD', '#F8E9F1', '#FFB3C6'];
+  function wheelTones() {
+    var tones = WHEEL_DEFAULT_TONES.slice();
+    try {
+      var cs = getComputedStyle(document.documentElement);
+      for (var ti = 0; ti < 6; ti++) {
+        var tv = cs.getPropertyValue('--t-wheel-palette-' + (ti + 1)).trim();
+        if (tv) tones[ti] = tv;
+      }
+    } catch (e) { /* keep captured defaults */ }
+    return tones;
+  }
+  function wheelSegColor(s, i) {
+    var raw = ((s && s.color) || '').toLowerCase();
+    if (!raw || raw === WHEEL_DEFAULT_TONES[i % 6].toLowerCase()) {
+      return wheelTones()[i % 6];
+    }
+    return s.color;
+  }
   function wheelGradient(segs) {
     /* conic-gradient stops for the visual wheel; colours cycle through
-       the brand palette when a segment has no configured colour. */
-    var tones = ['#F72585', '#B5179E', '#7209B7', '#560BAD', '#F8E9F1', '#FFB3C6'];
+       the themed palette when a segment has no configured colour. */
     var stops = [], acc = 0;
     var step = 360 / segs.length;
     segs.forEach(function (s, i) {
-      var c = s.color || tones[i % tones.length];
+      var c = wheelSegColor(s, i);
       stops.push(c + ' ' + acc.toFixed(2) + 'deg ' + (acc + step).toFixed(2) + 'deg');
       acc += step;
     });
@@ -1110,8 +1186,8 @@
     var html = '';
     for (var i = 0; i < n; i++) {
       var j = (i + 1) % n;
-      var c1 = (segs[i].color || tones[i % tones.length]).toLowerCase();
-      var c2 = (segs[j].color || tones[j % tones.length]).toLowerCase();
+      var c1 = wheelSegColor(segs[i], i).toLowerCase();
+      var c2 = wheelSegColor(segs[j], j).toLowerCase();
       if (c1 === c2) {
         html += '<div class="bb-wheel-line" style="transform:rotate(' + ((i + 1) * step).toFixed(2) + 'deg)" aria-hidden="true"></div>';
       }
@@ -1125,7 +1201,7 @@
     back.className = 'bb-wheel-backdrop';
     back.innerHTML =
       '<div class="bb-wheel" role="dialog" aria-modal="true">' +
-      '<button type="button" class="bb-wheel-x icon-btn" aria-label="' + esc(I.t('close')) + '">' + icon('x', 20) + '</button>' +
+      '<button type="button" class="bb-wheel-x icon-btn b-close-x" aria-label="' + esc(I.t('close')) + '">' + icon('x', 20) + '</button>' +
       '<p class="overline">' + esc(I.t('wheel_fab')) + '</p>' +
       '<h2 class="display-2">' + esc(wheelLang(st, st.title_en, st.title_ar) || I.t('wheel_default_title')) + '</h2>' +
       (wheelLang(st, st.description_en, st.description_ar) ? '<p class="bb-wheel-desc">' + esc(wheelLang(st, st.description_en, st.description_ar)) + '</p>' : '') +
@@ -1153,7 +1229,7 @@
       (st.free_spin_available ? '<div class="bb-wheel-free">' +
         '<b>' + esc(I.t('wheel_free_title')) + '</b>' +
         '<span>' + esc(I.t(st.participated ? 'wheel_free_ready' : 'wheel_free_after')) + '</span></div>' : '') +
-      '<div class="bb-wheel-actions"><button type="button" class="btn btn-primary" id="bb-wheel-go">' + esc(I.t('wheel_spin')) + '</button></div>' +
+      '<div class="bb-wheel-actions"><button type="button" class="btn btn-primary b-spin" id="bb-wheel-go">' + esc(I.t('wheel_spin')) + '</button></div>' +
       '<div class="bb-wheel-result" hidden></div>' +
       '</div>';
     document.body.appendChild(back);
@@ -1199,7 +1275,7 @@
         if (label) lines += '<p class="bb-wheel-prize-label">' + esc(label) + '</p>';
         if (r.coupon_code) {
           lines += '<p class="bb-wheel-coupon"><b>' + esc(r.coupon_code) + '</b>' +
-            '<button type="button" class="btn btn-ghost btn-sm" id="bb-wheel-copy">' + esc(I.t('wheel_copy')) + '</button></p>';
+            '<button type="button" class="btn btn-ghost btn-sm b-wheel-copy" id="bb-wheel-copy">' + esc(I.t('wheel_copy')) + '</button></p>';
         }
         if (r.coupon_expires_at) lines += '<p class="hint">' + esc(I.t('wheel_valid_until', { d: I.fmtDate(r.coupon_expires_at) })) + '</p>';
         var minOrder = r.coupon_min_order_value !== undefined ? r.coupon_min_order_value : r.min_order_value;
@@ -1215,7 +1291,7 @@
         lines = '<h3 class="bb-wheel-won">' + esc(I.t('wheel_already')) + '</h3>' + lines;
       }
       lines += '<p class="hint bb-wheel-anon-note">' + esc(I.t('wheel_anon_note')) + '</p>' +
-        '<div class="bb-wheel-actions"><button type="button" class="btn btn-outline" id="bb-wheel-close2">' + esc(I.t('close')) + '</button></div>';
+        '<div class="bb-wheel-actions"><button type="button" class="btn btn-outline b-wheel-close" id="bb-wheel-close2">' + esc(I.t('close')) + '</button></div>';
       result.innerHTML = lines;
       result.hidden = false;
       go.parentElement.hidden = true;
@@ -1241,7 +1317,7 @@
       var key = wheelErrorKey(message);
       result.innerHTML = '<h3 class="bb-wheel-won">' + esc(I.t(key || 'wheel_error')) + '</h3>' +
         (!key && message ? '<p class="hint">' + esc(message) + '</p>' : '') +
-        '<div class="bb-wheel-actions"><button type="button" class="btn btn-outline" id="bb-wheel-close2">' + esc(I.t('close')) + '</button></div>';
+        '<div class="bb-wheel-actions"><button type="button" class="btn btn-outline b-wheel-close" id="bb-wheel-close2">' + esc(I.t('close')) + '</button></div>';
       result.hidden = false;
       go.disabled = false;
       result.querySelector('#bb-wheel-close2').addEventListener('click', close);
@@ -1294,6 +1370,9 @@
   ---------------------------------------------------------------- */
   function boot(opts) {
     opts = opts || {};
+    /* Run 16: per-page body class -> body.page-<page> background tokens */
+    var pageSlug = (location.pathname.split('/').pop() || 'index.html').replace(/\.html([?#].*)?$/, '').replace(/[^a-z0-9-]/gi, '');
+    document.body.classList.add('page-' + (pageSlug === 'index' || pageSlug === '' ? 'home' : pageSlug));
     renderHeader();
     renderFooter();
     wireGlobal();
@@ -1306,10 +1385,41 @@
     }
   }
 
+  /* Run 23: readable text tone for a given background — used by the
+     selected shade button (and any future themed surface) so the label
+     stays visible on light, dark, pastel and saturated backgrounds.
+     Picks the candidate with the best WCAG contrast ratio against the
+     background via the theme engine's luminance contrast() instead of
+     forcing white or black for every shade. */
+  function toneFor(bg, candidates) {
+    var cands = (candidates || ['#FFFFFF', '#2C2823']).filter(function (c) { return !!c; });
+    var best = null, bestRatio = -1;
+    cands.forEach(function (c) {
+      var r = window.BB_THEME ? window.BB_THEME.contrast(c, bg) : null;
+      if (r === null || !isFinite(r)) return;
+      if (r > bestRatio) { bestRatio = r; best = c; }
+    });
+    /* design-coherent pure tones (white / brand ink) win whenever they
+       reach 4.5:1. On highly saturated backgrounds neither pure candidate
+       can — the theme engine's readableAgainst() mixes toward a tone that
+       does, so it becomes the fallback instead of a harsh forced black. */
+    if (best && bestRatio >= 4.5) return best;
+    if (window.BB_THEME && window.BB_THEME.readableAgainst) {
+      try {
+        var mixed = window.BB_THEME.readableAgainst(bg);
+        var r = window.BB_THEME.contrast(mixed, bg);
+        if (r !== null && isFinite(r) && r > bestRatio) return mixed;
+      } catch (e) { /* ignore */ }
+    }
+    /* no usable contrast (invalid colors): fall back to light text */
+    return best || '#FFF7EF';
+  }
+
   window.UI = {
     icon: icon,
     esc: esc,
     money: money,
+    toneFor: toneFor,
     toast: toast,
     confirm: confirmDialog,
     boot: boot,

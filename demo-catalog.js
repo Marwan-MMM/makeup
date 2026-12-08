@@ -288,6 +288,9 @@
 
   var SETTINGS = {
     id: 1,
+    /* Run 16: appearance customization — demo starts with the ORIGINAL
+       theme (null config) and no saved presets. */
+    theme_config: null,
     brand_name_en: 'Blush Beauty',
     brand_name_ar: 'بلاش بيوتي',
     logo_url: '',
@@ -448,6 +451,7 @@
     products: PRODUCTS,
     shades: SHADES,
     settings: SETTINGS,
+    theme_presets: [],
     homepage: HOMEPAGE,
     banners: BANNERS,
     findProduct: findProduct,

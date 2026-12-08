@@ -3,12 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Checkout &mdash; Blush Beauty</title>
+  <title>Checkout | Blush Beauty</title>
+  <!-- Run 20: static social-sharing defaults (crawlers read these; brand.js updates them at runtime) -->
+  <meta property="og:title" content="Checkout | Blush Beauty">
+  <meta property="og:description" content="Blush Beauty is an Egyptian beauty destination for makeup and fragrance — carefully edited, honestly priced, delivered across Egypt.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Blush Beauty">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Checkout | Blush Beauty">
+  <meta name="twitter:description" content="Blush Beauty is an Egyptian beauty destination for makeup and fragrance — carefully edited, honestly priced, delivered across Egypt.">
   <meta name="description" content="Complete your order at Blush Beauty — cash on delivery or card, delivered across Egypt.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23F1E4E2'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='36' fill='%232C2823' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E">
+  <script src="brand.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>/* Run 16: anti-FOUC theme bootstrap — applies the cached published
+     theme BEFORE stylesheets load (no flash of the default theme). */
+  try{var _t=JSON.parse(sessionStorage.getItem("bb_theme_active")||"null");
+  if(_t){var _s=document.documentElement.style;for(var _k in _t){if(_t[_k])_s.setProperty("--t-"+_k,_t[_k]);}}
+  window.__BB_THEME_BOOTSTRAP_DONE__=true;}catch(_e){}</script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -142,7 +156,7 @@
           <div class="co-block" id="deposit-block">
             <h2 data-i18n="co_deposit_title"></h2>
             <p class="co-deposit-instructions" data-i18n="co_deposit_instructions"></p>
-            <a class="btn btn-primary btn-block" id="instapay-link" target="_blank" rel="noopener noreferrer">
+            <a class="btn btn-primary btn-block b-deposit-open" id="instapay-link" target="_blank" rel="noopener noreferrer">
               <span data-i18n="co_deposit_open"></span>
             </a>
             <p class="hint mt-1" id="instapay-link-url"></p>
@@ -152,14 +166,14 @@
               <p class="proof-upload-title" data-i18n="co_proof_title"></p>
               <input type="file" id="proof-input" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden>
               <div class="proof-empty" id="proof-empty">
-                <button type="button" class="btn btn-ghost" id="proof-pick" data-i18n="co_proof_pick"></button>
+                <button type="button" class="btn btn-ghost b-proof-pick" id="proof-pick" data-i18n="co_proof_pick"></button>
                 <p class="hint" data-i18n="co_proof_hint"></p>
               </div>
               <div class="proof-preview" id="proof-preview" hidden>
                 <img id="proof-img" alt="">
                 <div class="proof-actions">
-                  <button type="button" class="btn btn-ghost btn-sm" id="proof-replace" data-i18n="co_proof_replace"></button>
-                  <button type="button" class="btn btn-outline btn-sm" id="proof-remove" data-i18n="co_proof_remove"></button>
+                  <button type="button" class="btn btn-ghost btn-sm b-proof-replace" id="proof-replace" data-i18n="co_proof_replace"></button>
+                  <button type="button" class="btn btn-outline btn-sm b-proof-remove" id="proof-remove" data-i18n="co_proof_remove"></button>
                 </div>
               </div>
               <p class="proof-error" id="proof-error" role="alert" hidden></p>
@@ -177,7 +191,7 @@
           <div class="coupon-box">
             <div class="coupon-row">
               <input class="input is-ltr" id="co-coupon" autocomplete="off" spellcheck="false">
-              <button type="button" class="btn btn-outline btn-sm" id="co-coupon-apply"></button>
+              <button type="button" class="btn btn-outline btn-sm b-coupon" id="co-coupon-apply"></button>
             </div>
             <p class="hint coupon-msg" id="co-coupon-msg" hidden></p>
           </div>
@@ -190,7 +204,7 @@
             <div class="row deposit"><span data-i18n="co_deposit_due"></span><b id="co-deposit"></b></div>
             <div class="row"><span data-i18n="co_remaining_due"></span><b id="co-remaining"></b></div>
           </div>
-          <button type="button" class="btn btn-primary btn-block" id="place-order" data-i18n="co_place"></button>
+          <button type="button" class="btn btn-primary btn-block b-place-order" id="place-order" data-i18n="co_place"></button>
           <p class="summary-note" id="co-items-count"></p>
         </aside>
       </div>
@@ -199,7 +213,7 @@
         <div class="glyph" id="co-empty-glyph"></div>
         <h2 data-i18n="cart_empty_title"></h2>
         <p data-i18n="co_empty_cart"></p>
-        <a class="btn btn-outline" href="shop.html" data-i18n="continue_shopping"></a>
+        <a class="btn btn-outline b-continue-outline" href="shop.html" data-i18n="continue_shopping"></a>
       </div>
     </div>
   </main>
@@ -211,7 +225,9 @@
   <script src="config.js"></script>
   <script src="translations.js"></script>
   <script src="demo-catalog.js"></script>
+  <script src="webp.js"></script>
   <script src="supabase-client.js"></script>
+  <script src="theme.js"></script>
   <script src="main.js"></script>
   <script src="checkout.js"></script>
 </body>

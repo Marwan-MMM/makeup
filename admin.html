@@ -9,6 +9,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>/* Run 16: anti-FOUC theme bootstrap — applies the cached published
+     theme BEFORE stylesheets load (no flash of the default theme). */
+  try{var _t=JSON.parse(sessionStorage.getItem("bb_theme_active")||"null");
+  if(_t){var _s=document.documentElement.style;for(var _k in _t){if(_t[_k])_s.setProperty("--t-"+_k,_t[_k]);}}
+  window.__BB_THEME_BOOTSTRAP_DONE__=true;}catch(_e){}</script>
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="admin.css">
 </head>
@@ -20,7 +25,9 @@
   <script src="config.js"></script>
   <script src="translations.js"></script>
   <script src="demo-catalog.js"></script>
+  <script src="webp.js"></script>
   <script src="supabase-client.js"></script>
+  <script src="theme.js"></script>
   <script src="main.js"></script>
   <script src="admin.js"></script>
 </body>

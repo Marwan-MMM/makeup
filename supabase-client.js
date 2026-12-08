@@ -157,6 +157,8 @@
       featured: !!row.is_featured,
       bestseller: !!row.is_bestseller,
       flash: !!row.is_flash_sale,
+      isDemo: !!row.is_demo, /* Run 19: surface the demo marker (admin cleanup UX + tests) */
+      displayOrder: (row.display_order === null || row.display_order === undefined) ? null : Number(row.display_order), /* Run 20 */
       sales: Number(row.sales_count) || 0,
       createdAt: row.created_at,
       images: images,
@@ -221,6 +223,40 @@
   }
 
   /* ----------------------------------------------------------------
+     Run 22: ONE availability rule for the whole application.
+
+     Products WITH shades: availability comes ONLY from the individual
+     shade stock quantities (the main Product Stock field is disabled in
+     admin and must never override shade inventory). At least one active
+     shade with stock > 0 => the product is In Stock; all shades at zero
+     => Out of Stock. Products WITHOUT shades keep using the main stock
+     field exactly as before.
+
+     The returned number is the combined purchasable unit count of the
+     ACTIVE shades (missing/invalid shade stock values safely count as
+     zero; inactive shades never contribute). The PDP, cart and checkout
+     already validate the SELECTED shade — this helper only standardises
+     every product-level availability display (cards, badges, wishlist,
+     admin indicators) on the same rule. */
+  function effectiveStock(p) {
+    if (!p) return 0;
+    var shades = (p.shades || []).filter(function (s) {
+      return s && s.is_active !== false && s.active !== false;
+    });
+    if (shades.length) {
+      return shades.reduce(function (sum, s) {
+        /* accept both the normalised shade shape (`stock`) and raw
+           product_shades rows (`stock_quantity`) so admin indicators,
+           which read raw rows, use the same rule */
+        var v = Number(s.stock !== undefined ? s.stock : s.stock_quantity);
+        return sum + (isFinite(v) && v > 0 ? Math.floor(v) : 0);
+      }, 0);
+    }
+    var v = Number(p.stock);
+    return isFinite(v) && v > 0 ? Math.floor(v) : 0;
+  }
+
+  /* ----------------------------------------------------------------
      Settings / homepage / banners
   ---------------------------------------------------------------- */
   var settingsCache = null, settingsAt = 0;
@@ -229,10 +265,22 @@
      of prices inside shade buttons/cards — it never changes the actual
      selling price, which always comes from the shade/product data. */
   var shadePricesVisible = true;
+  /* Run 19: persistent settings cache for brand.js — the tab title,
+     favicon and wordmark apply the SAVED brand synchronously on every
+     page load, so the default name never flashes before the saved one. */
+  function publishSettingsCache(s) {
+    try {
+      if (s && typeof s === 'object') {
+        localStorage.setItem('bb_settings_cache', JSON.stringify(s));
+        window.dispatchEvent(new CustomEvent('bb:settings'));
+      }
+    } catch (e) { /* private mode etc. */ }
+  }
   function getSettings(opts) {
     opts = opts || {};
     if (MODE === 'demo') {
       shadePricesVisible = DEMO.settings.show_shade_prices !== false;
+      publishSettingsCache(DEMO.settings);
       return Promise.resolve(Object.assign({}, DEMO.settings));
     }
     if (!opts.fresh && settingsCache && Date.now() - settingsAt < 60000) {
@@ -244,6 +292,7 @@
         settingsCache = res.data;
         settingsAt = Date.now();
         shadePricesVisible = res.data.show_shade_prices !== false;
+        publishSettingsCache(res.data);
         return Object.assign({}, res.data);
       });
   }
@@ -255,6 +304,64 @@
         if (res.error) throw res.error;
         return Object.assign({}, res.data);
       });
+  }
+
+  /* ---------- Run 16: website theme (appearance customization) ---------- */
+  /* The ACTIVE published configuration lives in site_settings.theme_config
+     (public read, admin-only write). theme.js applies defaults via CSS
+     fallbacks when this is null/empty, so a missing row or a failed request
+     always degrades to the original Blush Beauty appearance. */
+  function getThemeConfig() {
+    if (MODE === 'demo') return Promise.resolve(DEMO.settings.theme_config || null);
+    return client.from('site_settings').select('theme_config').eq('id', 1).single()
+      .then(function (res) {
+        if (res.error) throw res.error;
+        return (res.data && res.data.theme_config) || null;
+      });
+  }
+  function saveThemeConfig(cfg) {
+    if (MODE === 'demo') {
+      DEMO.settings.theme_config = (cfg && Object.keys(cfg).length) ? cfg : null;
+      return Promise.resolve(DEMO.settings.theme_config);
+    }
+    return client.from('site_settings').update({ theme_config: (cfg && Object.keys(cfg).length) ? cfg : null }).eq('id', 1)
+      .then(function (res) { if (res.error) throw res.error; return cfg; });
+  }
+  /* Optional NAMED presets (theme_presets: admin-only RLS). */
+  function getThemePresets() {
+    if (MODE === 'demo') return Promise.resolve((DEMO.theme_presets || []).slice());
+    return client.from('theme_presets').select('*').order('created_at', { ascending: false })
+      .then(function (res) { if (res.error) throw res.error; return res.data || []; });
+  }
+  function saveThemePreset(name, description, cfg) {
+    /* Run 17: description is optional ("" allowed). Backward compatible:
+       called with (name, cfg) the second argument is treated as the config. */
+    if (arguments.length === 2) { cfg = description; description = ''; }
+    if (MODE === 'demo') {
+      var p = { id: 'preset-' + Date.now(), name: name, description: description || '', config: cfg, created_at: new Date().toISOString() };
+      DEMO.theme_presets = [p].concat(DEMO.theme_presets || []);
+      return Promise.resolve(p);
+    }
+    return client.from('theme_presets').insert({ name: name, description: description || '', config: cfg }).select().single()
+      .then(function (res) { if (res.error) throw res.error; return res.data; });
+  }
+  function updateThemePreset(id, description, cfg) {
+    if (MODE === 'demo') {
+      DEMO.theme_presets = (DEMO.theme_presets || []).map(function (p) {
+        return p.id === id ? Object.assign({}, p, { description: description || '', config: cfg }) : p;
+      });
+      return Promise.resolve(true);
+    }
+    return client.from('theme_presets').update({ description: description || '', config: cfg }).eq('id', id)
+      .then(function (res) { if (res.error) throw res.error; return true; });
+  }
+  function deleteThemePreset(id) {
+    if (MODE === 'demo') {
+      DEMO.theme_presets = (DEMO.theme_presets || []).filter(function (p) { return p.id !== id; });
+      return Promise.resolve(true);
+    }
+    return client.from('theme_presets').delete().eq('id', id)
+      .then(function (res) { if (res.error) throw res.error; return true; });
   }
 
   function getBanners() {
@@ -929,16 +1036,27 @@
         reader.readAsDataURL(file);
       });
     }
+    /* Run 18: payment proofs are converted to high-quality WebP (lossy 0.95,
+       2000px cap) for legibility + storage savings. The bucket stays PRIVATE;
+       animated GIFs are rejected with a clear message; conversion failure
+       aborts the upload. */
     var ext = String(file.name || '').split('.').pop().toLowerCase();
     if (['jpg', 'jpeg', 'png', 'webp'].indexOf(ext) === -1) ext = 'jpg';
-    var path = 'orders/' + genUuid() + '.' + ext;
-    return client.storage.from(PROOF_BUCKET).upload(path, file, {
-      contentType: file.type || 'image/jpeg',
-      cacheControl: '3600',
-      upsert: false
-    }).then(function (res) {
-      if (res.error) throw res.error;
-      return { path: path };
+    var convertProof = (window.BB_WEBP && window.BB_WEBP.convert)
+      ? window.BB_WEBP.convert(file, window.BB_WEBP.options('proof'))
+      : Promise.resolve(null);
+    return convertProof.then(function (out) {
+      var payload = file, ctype = file.type || 'image/jpeg';
+      if (out && !out.passthrough) { payload = out.blob; ctype = 'image/webp'; ext = 'webp'; }
+      var path = 'orders/' + genUuid() + '.' + ext;
+      return client.storage.from(PROOF_BUCKET).upload(path, payload, {
+        contentType: ctype,
+        cacheControl: '3600',
+        upsert: false
+      }).then(function (res) {
+        if (res.error) throw res.error;
+        return { path: path };
+      });
     });
   }
   function submitDepositProof(orderNumber, phone, proofPath) {
@@ -985,8 +1103,14 @@
       });
     },
     getClient: function () { return client; },
+    /* Run 18: EVERY admin image upload is converted to WebP first via the
+       centralized BB_WEBP utility (one choke point = every caller covered:
+       product images, shade images, brand logo, banners, popup, category
+       images). Already-WebP files pass through untouched; SVG/PDF keep
+       their existing (rejected) behavior; conversion failure aborts the
+       upload — the original raster is never uploaded silently. */
     uploadImage: function (bucket, folder, file, allowedTypes, maxMB) {
-      allowedTypes = allowedTypes || ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+      allowedTypes = allowedTypes || ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/gif', 'image/bmp'];
       maxMB = maxMB || 5;
       if (allowedTypes.indexOf(file.type) === -1) {
         return Promise.reject(new Error('Unsupported file type: ' + file.type));
@@ -994,14 +1118,23 @@
       if (file.size > maxMB * 1024 * 1024) {
         return Promise.reject(new Error('File is larger than ' + maxMB + ' MB.'));
       }
-      var safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-80);
-      var path = (folder ? folder + '/' : '') + Date.now() + '-' + safe;
-      return client.storage.from(bucket).upload(path, file, {
-        contentType: file.type, upsert: false
-      }).then(function (res) {
-        if (res.error) throw res.error;
-        var pub = client.storage.from(bucket).getPublicUrl(path);
-        return pub.data && pub.data.publicUrl ? pub.data.publicUrl : null;
+      var opts = (window.BB_WEBP && window.BB_WEBP.options(folder === 'logo' ? 'logo' : 'default')) || null;
+      var convertP = (window.BB_WEBP && window.BB_WEBP.convert)
+        ? window.BB_WEBP.convert(file, opts)
+        : Promise.resolve(null);
+      return convertP.then(function (out) {
+        var payload = file, ctype = file.type;
+        var safe = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-80);
+        if (out && out.passthrough) { /* already WebP — keep name/ext */ }
+        else if (out) { payload = out.blob; ctype = 'image/webp'; safe = Date.now() + '-' + out.name; }
+        var path = (folder ? folder + '/' : '') + Date.now() + '-' + safe;
+        return client.storage.from(bucket).upload(path, payload, {
+          contentType: ctype, upsert: false
+        }).then(function (res) {
+          if (res.error) throw res.error;
+          var pub = client.storage.from(bucket).getPublicUrl(path);
+          return pub.data && pub.data.publicUrl ? pub.data.publicUrl : null;
+        });
       });
     },
     deleteImage: function (publicUrl) {
@@ -1251,6 +1384,16 @@
     cleanupPreview: function () {
       return client.rpc('cleanup_demo_preview');
     },
+    /* ---- Run 20: manual product ordering (atomic, admin-only RPC) ---- */
+    reorderProduct: function (productId, targetPosition) {
+      if (MODE === 'demo') {
+        return Promise.reject(new Error('Product ordering is stored in Supabase.'));
+      }
+      return client.rpc('admin_reorder_product', {
+        p_product_id: productId,
+        p_target: Number(targetPosition)
+      });
+    },
     cleanupRun: function () {
       return client.rpc('cleanup_demo_data');
     },
@@ -1453,6 +1596,12 @@
     submitDepositProof: submitDepositProof,
     submitRemainingProof: submitRemainingProof,
     getHomepage: getHomepage,
+    getThemeConfig: getThemeConfig,
+    saveThemeConfig: saveThemeConfig,
+    getThemePresets: getThemePresets,
+    saveThemePreset: saveThemePreset,
+    updateThemePreset: updateThemePreset,
+    deleteThemePreset: deleteThemePreset,
     getBanners: getBanners,
     getCategories: getCategories,
     getProducts: getProducts,
@@ -1467,6 +1616,7 @@
     shadePriceOverride: shadePriceOverride,
     shadePricesDiffer: shadePricesDiffer,
     shadePriceDisplay: shadePriceDisplay,
+    effectiveStock: effectiveStock, /* Run 22: one availability rule everywhere */
     isDemoId: isDemoId,
     createOrder: createOrder,
     trackOrder: trackOrder,

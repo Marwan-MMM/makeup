@@ -113,7 +113,7 @@
       '<label class="checkbox-row"><input type="checkbox" id="f-instock"' + (state.inStock ? ' checked' : '') + '> <span>' + I.t('shop_instock_only') + '</span></label>' +
       '<label class="checkbox-row"><input type="checkbox" id="f-onsale"' + (state.onSale ? ' checked' : '') + '> <span>' + I.t('shop_sale_only') + '</span></label>' +
       '</div>' +
-      '<div class="filter-group"><button type="button" class="btn btn-ghost btn-sm btn-block" id="clear-filters">' + I.t('shop_clear') + '</button></div>';
+      '<div class="filter-group"><button type="button" class="btn btn-ghost btn-sm btn-block b-clear-filters" id="clear-filters">' + I.t('shop_clear') + '</button></div>';
 
     host.querySelectorAll('[data-cat]').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -233,7 +233,7 @@
       box.innerHTML =
         '<p class="grid-error-note">' + UI.esc(I.t('shop_error_note')) + '</p>' +
         '<p class="grid-error-detail">' + UI.esc((err && err.message) || I.t('error_generic')) + '</p>' +
-        '<button type="button" class="btn btn-outline btn-sm" data-retry>' + UI.esc(I.t('retry')) + '</button>';
+        '<button type="button" class="btn btn-outline btn-sm b-retry" data-retry>' + UI.esc(I.t('retry')) + '</button>';
       box.querySelector('[data-retry]').addEventListener('click', function () {
         box.remove();
         load(true);
@@ -252,9 +252,9 @@
     wrap.innerHTML =
       '<div class="filter-sheet" role="dialog" aria-modal="true">' +
       '<div class="filter-sheet-head"><h2 class="display-2">' + I.t('shop_filters') + '</h2>' +
-      '<button type="button" class="icon-btn" id="sheet-close" data-i18n-aria="close">' + UI.icon('x', 22) + '</button></div>' +
+      '<button type="button" class="icon-btn b-close-x" id="sheet-close" data-i18n-aria="close">' + UI.icon('x', 22) + '</button></div>' +
       '<div id="sheet-body"></div>' +
-      '<div class="filter-sheet-foot"><button type="button" class="btn btn-primary btn-block" id="sheet-apply">' + I.t('filters_done') + '</button></div>' +
+      '<div class="filter-sheet-foot"><button type="button" class="btn btn-primary btn-block b-sheet-apply" id="sheet-apply">' + I.t('filters_done') + '</button></div>' +
       '</div>';
     document.body.appendChild(wrap);
     document.body.classList.add('no-scroll');
@@ -310,9 +310,34 @@
     });
   }
 
+  function renderCrumb() {
+    /* Run 19: the tracker showed a constant "Home / Shop" because the
+       category was never read. Now: Home / Shop / <Category> — the 'flash'
+       pseudo-category AND any admin-created slug included. Re-renders on
+       language switch (bb:lang) and on Back/Forward (popstate). */
+    var nav = document.getElementById('shop-crumb');
+    if (!nav) return;
+    var html = '<a href="index.html">' + UI.esc(I.t('pdp_breadcrumb_home')) + '</a><span class="sep">/</span>';
+    var catLabel = '';
+    if (state.cat === 'flash') catLabel = I.t('nav_flash');
+    else if (state.cat && state.cat !== 'all') {
+      var cat = (shopCats || []).filter(function (x) { return x.slug === state.cat; })[0];
+      catLabel = cat ? (I.lang === 'ar' ? (cat.name_ar || cat.name_en) : (cat.name_en || cat.name_ar)) : state.cat;
+    }
+    if (catLabel) {
+      html += '<a href="shop.html">' + UI.esc(I.t('shop_title')) + '</a>' +
+        '<span class="sep">/</span><span>' + UI.esc(catLabel) + '</span>';
+    } else {
+      html += '<span>' + UI.esc(I.t('shop_title')) + '</span>';
+    }
+    nav.innerHTML = html;
+  }
+  window.addEventListener('bb:lang', renderCrumb);
+  window.addEventListener('popstate', function () { readUrl(); render(); });
+
   function render() {
     readUrl();
-    document.getElementById('crumb-current').textContent = I.t('shop_title');
+    renderCrumb();
     if (state.q) {
       var head = document.querySelector('.page-head h1');
       if (head) head.textContent = '"' + state.q + '"';
@@ -331,6 +356,7 @@
          no code change, and an unknown/renamed slug falls back to All
          instead of silently resetting after the products load. */
       shopCats = cats.filter(function (c) { return !c.parent_id && c.is_active; });
+      renderCrumb(); /* Run 19: category label now known */
       if (state.cat !== 'all' && state.cat !== 'flash' &&
           !shopCats.some(function (c) { return c.slug === state.cat; })) {
         state.cat = 'all';

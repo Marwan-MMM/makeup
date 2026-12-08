@@ -3,12 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Contact &mdash; Blush Beauty</title>
+  <title>Contact | Blush Beauty</title>
+  <!-- Run 20: static social-sharing defaults (crawlers read these; brand.js updates them at runtime) -->
+  <meta property="og:title" content="Contact | Blush Beauty">
+  <meta property="og:description" content="Blush Beauty is an Egyptian beauty destination for makeup and fragrance — carefully edited, honestly priced, delivered across Egypt.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Blush Beauty">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Contact | Blush Beauty">
+  <meta name="twitter:description" content="Blush Beauty is an Egyptian beauty destination for makeup and fragrance — carefully edited, honestly priced, delivered across Egypt.">
   <meta name="description" content="Contact Blush Beauty — WhatsApp, Instagram, phone and email.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23F1E4E2'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='36' fill='%232C2823' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E">
+  <script src="brand.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>/* Run 16: anti-FOUC theme bootstrap — applies the cached published
+     theme BEFORE stylesheets load (no flash of the default theme). */
+  try{var _t=JSON.parse(sessionStorage.getItem("bb_theme_active")||"null");
+  if(_t){var _s=document.documentElement.style;for(var _k in _t){if(_t[_k])_s.setProperty("--t-"+_k,_t[_k]);}}
+  window.__BB_THEME_BOOTSTRAP_DONE__=true;}catch(_e){}</script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -34,6 +48,7 @@
   <script src="translations.js"></script>
   <script src="demo-catalog.js"></script>
   <script src="supabase-client.js"></script>
+  <script src="theme.js"></script>
   <script src="main.js"></script>
   <script src="contact.js"></script>
 </body>

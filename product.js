@@ -43,9 +43,9 @@
     root.innerHTML = '<div class="pdp-notfound" style="text-align:center;padding:64px 16px">' +
       '<h1 class="pdp-name" style="margin-bottom:8px">' + UI.esc(I.t('pdp_not_found_title')) + '</h1>' +
       '<p style="color:var(--ink-2);margin-bottom:20px">' + UI.esc(I.t('pdp_not_found_text')) + '</p>' +
-      '<a class="btn btn-primary" href="shop.html">' + UI.esc(I.t('continue_shopping')) + '</a>' +
+      '<a class="btn btn-primary b-continue-filled" href="shop.html">' + UI.esc(I.t('continue_shopping')) + '</a>' +
       '</div>';
-    document.title = 'Blush Beauty';
+    document.title = (window.BB_BRAND && BB_BRAND.brandName(BB_BRAND.cached(), I.lang)) || 'Blush Beauty';
   }
 
   function render() {
@@ -67,7 +67,8 @@
       selectedImg = 0;
       shade = null;
       UI.registerShareProduct(p); /* for the PDP share button */
-      document.title = p.nameEn + ' \u2014 Blush Beauty';
+      var bn = (window.BB_BRAND && BB_BRAND.brandName(BB_BRAND.cached(), I.lang)) || 'Blush Beauty';
+      document.title = p.nameEn + ' | ' + bn;
       /* Shades load independently: if the shades migration has not run
          yet (or the product simply has none) the PDP works unchanged. */
       return DB.getShades(p.id).catch(function () { return []; });
@@ -281,10 +282,10 @@
       shadeSectionHtml() +
       '<div class="pdp-actions">' +
       (purchasable ? UI.qtyStepperHtml(qty, max, 'pdp') : '') +
-      '<button type="button" class="btn btn-primary" id="pdp-add"' + (purchasable ? '' : ' disabled') + '>' + UI.icon('bag', 16) + I.t('add_to_cart') + '</button>' +
-      '<button type="button" class="btn btn-ghost" id="pdp-wish">' + UI.icon(wished ? 'heartFill' : 'heart', 16) +
+      '<button type="button" class="btn btn-primary b-add-cart" id="pdp-add"' + (purchasable ? '' : ' disabled') + '>' + UI.icon('bag', 16) + I.t('add_to_cart') + '</button>' +
+      '<button type="button" class="btn btn-ghost b-pdp-wish" id="pdp-wish">' + UI.icon(wished ? 'heartFill' : 'heart', 16) +
       '<span id="pdp-wish-label">' + (wished ? I.t('pdp_in_wish') : I.t('pdp_add_wish')) + '</span></button>' +
-      '<button type="button" class="btn btn-ghost" id="pdp-share" data-share-id="' + UI.esc(p.id) + '">' + UI.icon('share', 16) +
+      '<button type="button" class="btn btn-ghost b-pdp-share" id="pdp-share" data-share-id="' + UI.esc(p.id) + '">' + UI.icon('share', 16) +
       '<span>' + I.t('share_product') + '</span></button>' +
       '</div>' +
       '<div class="pdp-desc">' + UI.esc(DB.locDesc(p)) + '</div>' +
@@ -304,12 +305,31 @@
     sticky.id = 'pdp-sticky';
     sticky.innerHTML =
       '<span class="sticky-price">' + UI.money(displayPrice()) + '</span>' +
-      '<button type="button" class="btn btn-primary" id="pdp-add-sticky"' + (purchasable ? '' : ' disabled') + '>' + I.t('add_to_cart') + '</button>';
+      '<button type="button" class="btn btn-primary b-add-cart" id="pdp-add-sticky"' + (purchasable ? '' : ' disabled') + '>' + I.t('add_to_cart') + '</button>';
     document.body.appendChild(sticky);
 
     wireGallery();
     wireShadeButtons();
     wireActions();
+    applyShadeBtnTone();
+  }
+
+  /* Run 23: readable label on the SELECTED shade button. The active
+     background is a theme token (any light, dark, pastel or saturated
+     color the admin picks), and the old stylesheet hardcoded the label
+     to the brand pink — invisible on pink/burgundy backgrounds. The
+     label color is now chosen per selected button by WCAG contrast
+     among the theme's active-text token, white and the brand ink, and
+     published as a custom property the CSS consumes. */
+  function applyShadeBtnTone() {
+    document.querySelectorAll('.shade-btn').forEach(function (b) {
+      if (!b.classList.contains('active')) { b.style.removeProperty('--t-shade-active-fg'); return; }
+      var cs = getComputedStyle(b);
+      /* backgroundColor resolves the --t-btn-shade-active-bg token chain */
+      var bg = cs.backgroundColor;
+      var themeText = (cs.getPropertyValue('--t-btn-shade-active-text') || '').trim();
+      b.style.setProperty('--t-shade-active-fg', UI.toneFor(bg, [themeText, '#FFFFFF', '#2C2823']));
+    });
   }
 
   function mainImage(images) {
@@ -323,13 +343,75 @@
   function wireGallery() {
     document.querySelectorAll('.pdp-thumb').forEach(function (b) {
       b.addEventListener('click', function () {
-        selectedImg = Number(b.dataset.img);
-        var holder = document.querySelector('.pdp-main-img');
-        holder.innerHTML = mainImage(galleryImages());
-        document.querySelectorAll('.pdp-thumb').forEach(function (x) {
-          x.classList.toggle('active', Number(x.dataset.img) === selectedImg);
-        });
+        showImage(Number(b.dataset.img));
       });
+    });
+    wireSwipe();
+  }
+
+  /* Run 23: one image-swap path for thumbnails AND swipes — swaps the
+     main image, syncs the active thumbnail and optionally plays a short
+     directional slide so swiping feels like a modern shopping app. */
+  function showImage(i, dir) {
+    var imgs = galleryImages();
+    if (!imgs || !imgs.length) return;
+    var next = Math.max(0, Math.min(imgs.length - 1, i));
+    if (next === selectedImg && !dir) return;
+    selectedImg = next;
+    var holder = document.querySelector('.pdp-main-img');
+    if (holder) {
+      holder.innerHTML = mainImage(imgs);
+      if (dir) {
+        var img = document.getElementById('pdp-main-src');
+        if (img) {
+          img.classList.add(dir === 'next' ? 'pdp-swipe-next' : 'pdp-swipe-prev');
+          img.addEventListener('animationend', function () {
+            img.classList.remove('pdp-swipe-next', 'pdp-swipe-prev');
+          }, { once: true });
+        }
+      }
+    }
+    document.querySelectorAll('.pdp-thumb').forEach(function (x) {
+      x.classList.toggle('active', Number(x.dataset.img) === selectedImg);
+    });
+  }
+
+  /* Run 23: native touch swipe on the mobile product gallery. Swipe
+     left = next image, swipe right = previous (clamped at the ends).
+     The gesture only claims the interaction once the movement is clearly
+     horizontal (first-intent lock at 10px), ignores two-finger pinch
+     zoom, ignores sub-threshold jitters (<40px or >800ms), and never
+     runs on desktop. Vertical intent keeps native page scrolling. */
+  function wireSwipe() {
+    var holder = document.querySelector('.pdp-main-img');
+    if (!holder) return;
+    var startX = 0, startY = 0, startT = 0, locked = null;
+    holder.addEventListener('touchstart', function (e) {
+      if (e.touches.length > 1) { locked = null; return; } /* pinch zoom */
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startT = Date.now();
+      locked = null;
+    }, { passive: true });
+    holder.addEventListener('touchmove', function (e) {
+      if (e.touches.length > 1) { locked = null; return; }
+      var dx = e.touches[0].clientX - startX;
+      var dy = e.touches[0].clientY - startY;
+      /* first-intent lock: whichever axis crosses 10px first owns the gesture */
+      if (locked === null && (Math.abs(dx) > 10 || Math.abs(dy) > 10)) {
+        locked = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+      /* horizontal swipe: stop the page from scrolling under the thumb */
+      if (locked === 'x' && e.cancelable) e.preventDefault();
+    }, { passive: false });
+    holder.addEventListener('touchend', function (e) {
+      if (locked !== 'x') return;
+      var t = e.changedTouches[0];
+      var dx = t.clientX - startX;
+      var dt = Date.now() - startT;
+      if (Math.abs(dx) >= 40 && dt < 800) {
+        showImage(selectedImg + (dx < 0 ? 1 : -1), dx < 0 ? 'next' : 'prev');
+      }
     });
   }
 

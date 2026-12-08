@@ -55,8 +55,12 @@
         return card.replace(
           '<p class="card-stock">' + UI.stockLabel(p) + '</p>',
           '<p class="card-stock">' + UI.stockLabel(p) + '</p>' +
-          (p.stock > 0
-            ? '<button type="button" class="btn btn-ghost btn-sm mt-1" data-add-id="' + UI.esc(p.id) + '">' + UI.icon('bag', 14) + I.t('wish_add_cart') + '</button>'
+          /* Run 22: quick-add only for shade-less products with stock — a
+             shaded product has no meaningful shade-less line (the main
+             stock field is disabled there); its shades are selected on
+             the PDP, the authoritative shade surface. */
+          (!(p.shades && p.shades.length) && DB.effectiveStock(p) > 0
+            ? '<button type="button" class="btn btn-ghost btn-sm b-wish-add-cart" data-add-id="' + UI.esc(p.id) + '">' + UI.icon('bag', 14) + I.t('wish_add_cart') + '</button>'
             : '')
         );
       }).join('');

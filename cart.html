@@ -3,12 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shopping Cart &mdash; Blush Beauty</title>
+  <title>Shopping Cart | Blush Beauty</title>
+  <!-- Run 20: static social-sharing defaults (crawlers read these; brand.js updates them at runtime) -->
+  <meta property="og:title" content="Shopping Cart | Blush Beauty">
+  <meta property="og:description" content="Blush Beauty is an Egyptian beauty destination for makeup and fragrance — carefully edited, honestly priced, delivered across Egypt.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Blush Beauty">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Shopping Cart | Blush Beauty">
+  <meta name="twitter:description" content="Blush Beauty is an Egyptian beauty destination for makeup and fragrance — carefully edited, honestly priced, delivered across Egypt.">
   <meta name="description" content="Review your cart and proceed to checkout at Blush Beauty.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23F1E4E2'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='36' fill='%232C2823' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E">
+  <script src="brand.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>/* Run 16: anti-FOUC theme bootstrap — applies the cached published
+     theme BEFORE stylesheets load (no flash of the default theme). */
+  try{var _t=JSON.parse(sessionStorage.getItem("bb_theme_active")||"null");
+  if(_t){var _s=document.documentElement.style;for(var _k in _t){if(_t[_k])_s.setProperty("--t-"+_k,_t[_k]);}}
+  window.__BB_THEME_BOOTSTRAP_DONE__=true;}catch(_e){}</script>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -33,7 +47,7 @@
             <div class="row"><span data-i18n="cart_shipping"></span><b id="sum-shipping"></b></div>
             <div class="row total"><span data-i18n="cart_grand"></span><b id="sum-total"></b></div>
           </div>
-          <a class="btn btn-primary btn-block" href="checkout.html" id="to-checkout" data-i18n="cart_checkout"></a>
+          <a class="btn btn-primary btn-block b-go-checkout" href="checkout.html" id="to-checkout" data-i18n="cart_checkout"></a>
           <p class="summary-note" data-i18n="cart_stock_note"></p>
         </aside>
       </div>
@@ -42,7 +56,7 @@
         <div class="glyph" id="cart-glyph"></div>
         <h2 data-i18n="cart_empty_title"></h2>
         <p data-i18n="cart_empty_text"></p>
-        <a class="btn btn-outline" href="shop.html" data-i18n="continue_shopping"></a>
+        <a class="btn btn-outline b-continue-outline" href="shop.html" data-i18n="continue_shopping"></a>
       </div>
     </div>
   </main>
@@ -55,6 +69,7 @@
   <script src="translations.js"></script>
   <script src="demo-catalog.js"></script>
   <script src="supabase-client.js"></script>
+  <script src="theme.js"></script>
   <script src="main.js"></script>
   <script src="cart.js"></script>
 </body>

@@ -60,14 +60,14 @@
       '<p class="proof-upload-title">' + I.t(kind === 'deposit' ? 'tr_retry_title' : 'tr_remaining_title') + '</p>' +
       '<input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" hidden data-proof-input="' + kind + '">' +
       '<div class="proof-empty" data-proof-empty="' + kind + '">' +
-      '<button type="button" class="btn btn-ghost btn-sm" data-proof-pick="' + kind + '">' + I.t('co_proof_pick') + '</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm b-proof-pick" data-proof-pick="' + kind + '">' + I.t('co_proof_pick') + '</button>' +
       '<p class="hint">' + I.t('co_proof_hint') + '</p>' +
       '<img data-proof-thumb="' + kind + '" alt="" hidden style="width:84px;height:84px;object-fit:cover;border-radius:8px;border:1px solid var(--line-strong)">' +
-      '<button type="button" class="btn btn-primary btn-sm" data-proof-send="' + kind + '" hidden>' + I.t('tr_retry_submit') + '</button>' +
+      '<button type="button" class="btn btn-primary btn-sm b-proof-send" data-proof-send="' + kind + '" hidden>' + I.t('tr_retry_submit') + '</button>' +
       '<p class="proof-error" data-proof-error="' + kind + '" hidden></p>' +
       '</div>' +
       (kind === 'remaining'
-        ? '<a class="btn btn-primary btn-sm" style="margin-top:10px" href="' + ((window.BB_CONFIG && window.BB_CONFIG.INSTAPAY_URL) || '#') + '" target="_blank" rel="noopener noreferrer">' + I.t('co_deposit_open') + '</a>'
+        ? '<a class="btn btn-primary btn-sm b-deposit-open" style="margin-top:10px" href="' + ((window.BB_CONFIG && window.BB_CONFIG.INSTAPAY_URL) || '#') + '" target="_blank" rel="noopener noreferrer">' + I.t('co_deposit_open') + '</a>'
         : '') +
       '</div>';
   }
