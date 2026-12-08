@@ -1771,6 +1771,41 @@
       var shades = res[2] || []; /* working shade objects (see mapShadeRow) */
       var deletedShadeIds = []; /* shades removed in the UI, deleted on save */
       var staged = []; /* [{file}] */
+      /* Run 25: ONE ordered sequence for the Images section — saved DB
+         rows ({kind:'saved', im}) followed by not-yet-uploaded files
+         ({kind:'new', file}). Dragging / move buttons reorder THIS array
+         purely client-side; the order is persisted on Save (position
+         updates only — no storage uploads or deletions), so rearranging
+         costs nothing and closing without saving changes nothing. The
+         first tile is always the main image. */
+      var imgKeySeq = 0;
+      var seq = images.map(function (im) { return { kind: 'saved', im: im, k: ++imgKeySeq }; });
+      /* keep the legacy arrays (and every closure reading them) in sync
+         with the sequence */
+      function syncFromSeq() {
+        images = seq.filter(function (it) { return it.kind === 'saved'; }).map(function (it) { return it.im; });
+        staged = seq.filter(function (it) { return it.kind === 'new'; }).map(function (it) { return it.file; });
+      }
+      /* persist the current relative order of the SAVED rows: one
+         position-column update per row whose position actually changed */
+      function normalizeSavedPositions() {
+        var writes = [];
+        seq.forEach(function (it, i) {
+          if (it.kind === 'saved' && it.im.position !== i) {
+            writes.push(sb.from('product_images').update({ position: i }).eq('id', it.im.id).then(function (r) {
+              if (r.error) throw r.error;
+              it.im.position = i;
+            }));
+          }
+        });
+        return Promise.all(writes);
+      }
+      function moveInSeq(from, to) {
+        if (from === to || from < 0 || to < 0 || from >= seq.length || to >= seq.length) return;
+        var it = seq.splice(from, 1)[0];
+        seq.splice(to, 0, it);
+        syncFromSeq();
+      }
       var mainCats = cats.filter(function (c) { return !c.parent_id; });
       var subs = cats.filter(function (c) { return c.parent_id === (p.category_id || '__none__'); });
 
@@ -1818,6 +1853,7 @@
 
         '<div class="adm-section-title">' + I.t('ad_images') + '</div>' +
         '<p class="hint">' + I.t('ad_img_hint') + '</p>' +
+        '<p class="hint">' + I.t('ad_img_reorder_hint') + '</p>' +
         '<div class="upload-drop mt-1" id="img-drop">' + UI.icon('upload', 20) + '<span>' + I.t('ad_img_upload') + '</span>' +
         '<input type="file" id="img-input" accept="image/jpeg,image/png,image/webp,image/avif" multiple hidden></div>' +
         '<div class="img-manager" id="img-list"></div>' +
@@ -1846,8 +1882,13 @@
       var input = q('#img-input', m.body);
       drop.addEventListener('click', function () { input.click(); });
       input.addEventListener('change', function () {
-        Array.prototype.slice.call(input.files).forEach(function (f) { staged.push(f); });
+        /* Run 25: new files join the END of the sequence (drag or the
+           move buttons can place them anywhere before saving) */
+        Array.prototype.slice.call(input.files).forEach(function (f) {
+          seq.push({ kind: 'new', file: f, k: ++imgKeySeq });
+        });
         input.value = '';
+        syncFromSeq();
         drawImages();
       });
       m.back.querySelector('[data-close-x]').addEventListener('click', m.close);
@@ -1861,42 +1902,73 @@
           }).join('');
       }
 
+      /* Run 25: the image gallery — one ordered sequence of saved rows
+         and pending uploads with full ordering controls:
+         · drag by the grip (pointer events — mouse AND touch),
+         · move left / move right,
+         · "Make main" moves an image to the first position (it becomes
+           the main product image; the previous main slides to position 2),
+         · delete (saved rows keep the immediate DB delete + storage
+           reference-checked cleanup; uploads are only dropped locally).
+         Reordering is CLIENT-SIDE ONLY — nothing is written until Save. */
       function drawImages() {
         var hostList = q('#img-list', m.body);
-        var tiles = images.map(function (im, idx) {
-          return '<div class="img-tile" data-url="' + esc(im.url) + '">' +
-            '<div class="box"><img src="' + esc(im.url) + '" alt=""></div>' +
-            (idx === 0 ? '<span class="main-flag">' + I.t('ad_img_main_badge') + '</span>' : '') +
-            '<div class="tile-actions">' +
-            (idx !== 0 ? '<button type="button" class="b-upload-tile" data-make-main="' + idx + '">' + I.t('ad_img_make_main') + '</button>' : '<button type="button" class="b-upload-tile" data-del-img="' + idx + '">' + I.t('ad_img_delete') + '</button>') +
-            '</div></div>';
+        var n = seq.length;
+        hostList.innerHTML = seq.map(function (it, idx) {
+          var src = it.kind === 'saved' ? it.im.url : URL.createObjectURL(it.file);
+          var flag = idx === 0
+            ? '<span class="main-flag">' + I.t('ad_img_main_badge') + '</span>'
+            : (it.kind === 'new'
+              ? '<span class="main-flag is-new">' + I.t('ad_img_upload') + '</span>'
+              : '<span class="tile-pos num">' + (idx + 1) + '</span>');
+          var acts =
+            (idx > 0 ? '<button type="button" class="b-upload-tile" data-make-main="' + idx + '">' + I.t('ad_img_make_main') + '</button>' : '') +
+            (idx > 0 ? '<button type="button" class="b-upload-tile b-tile-nav" data-ileft="' + idx + '" aria-label="' + esc(I.t('ad_img_left')) + '" title="' + esc(I.t('ad_img_left')) + '">' + UI.icon('chevLeft', 12) + '</button>' : '') +
+            (idx < n - 1 ? '<button type="button" class="b-upload-tile b-tile-nav" data-iright="' + idx + '" aria-label="' + esc(I.t('ad_img_right')) + '" title="' + esc(I.t('ad_img_right')) + '">' + UI.icon('chevRight', 12) + '</button>' : '') +
+            '<button type="button" class="b-upload-tile" data-' + (it.kind === 'saved' ? 'del-img' : 'del-staged') + '="' + idx + '">' + I.t('ad_img_delete') + '</button>';
+          return '<div class="img-tile' + (it.kind === 'new' ? ' is-new-tile' : '') + '" data-k="' + it.k + '"' + (it.kind === 'saved' ? ' data-url="' + esc(it.im.url) + '"' : '') + '>' +
+            '<div class="box"><img src="' + esc(src) + '" alt=""></div>' +
+            flag +
+            '<button type="button" class="tile-grip" data-grip aria-label="' + esc(I.t('ad_img_move')) + '" title="' + esc(I.t('ad_img_move')) + '">' + UI.icon('menu', 13) + '</button>' +
+            '<div class="tile-actions">' + acts + '</div></div>';
+        }).join('');
+
+        /* move buttons — client-side only, the redraw shows the new order */
+        qa('[data-ileft]', hostList).forEach(function (b) {
+          b.addEventListener('click', function () { moveInSeq(Number(b.dataset.ileft), Number(b.dataset.ileft) - 1); drawImages(); });
         });
-        tiles = tiles.concat(staged.map(function (f, idx) {
-          return '<div class="img-tile"><div class="box"><img src="' + URL.createObjectURL(f) + '" alt=""></div>' +
-            '<span class="main-flag" style="background:var(--accent-strong)">' + I.t('ad_img_upload') + '</span>' +
-            '<div class="tile-actions"><button type="button" class="b-upload-tile" data-del-staged="' + idx + '">' + I.t('ad_img_delete') + '</button></div></div>';
-        }));
-        hostList.innerHTML = tiles.join('');
+        qa('[data-iright]', hostList).forEach(function (b) {
+          b.addEventListener('click', function () { moveInSeq(Number(b.dataset.iright), Number(b.dataset.iright) + 1); drawImages(); });
+        });
+        qa('[data-make-main]', hostList).forEach(function (b) {
+          b.addEventListener('click', function () { moveInSeq(Number(b.dataset.makeMain), 0); drawImages(); });
+        });
+
+        /* delete a PENDING upload — purely local */
         qa('[data-del-staged]', hostList).forEach(function (b) {
-          b.addEventListener('click', function () { staged.splice(Number(b.dataset.delStaged), 1); drawImages(); });
+          b.addEventListener('click', function () {
+            seq.splice(Number(b.dataset.delStaged), 1);
+            syncFromSeq();
+            drawImages();
+          });
         });
+
+        /* delete a SAVED image — unchanged immediate DB delete + storage
+           reference-checked cleanup (DB-first, the file goes only when
+           unreferenced), then the remaining rows are re-normalized to
+           the order currently on screen */
         qa('[data-del-img]', hostList).forEach(function (b) {
           b.addEventListener('click', function () {
             if (state.preview) { UI.toast(I.t('ad_demo_readonly'), 'info'); return; }
             var idx = Number(b.dataset.delImg);
-            var im = images[idx];
-            /* Storage-cleanup run, DB-first: the row is deleted and
-               confirmed BEFORE any storage call, and the file goes only
-               when no other row references it. */
+            var im = seq[idx].im;
             sb.from('product_images').delete().eq('id', im.id).then(function (res) {
               if (res.error) throw res.error;
               return DB.admin.removeIfUnreferenced(im.url);
             }).then(function (clean) {
-              images.splice(idx, 1);
-              /* normalize order */
-              return Promise.all(images.map(function (x, i) {
-                return sb.from('product_images').update({ position: i }).eq('id', x.id);
-              })).then(function () { return clean; });
+              seq.splice(idx, 1);
+              syncFromSeq();
+              return normalizeSavedPositions().then(function () { return clean; });
             }).then(function (clean) {
               drawImages();
               UI.toast(I.t('ad_deleted'), 'ok');
@@ -1905,23 +1977,57 @@
               .catch(function (err) { UI.toast(err.message || I.t('error_generic'), 'error'); });
           });
         });
-        qa('[data-make-main]', hostList).forEach(function (b) {
-          b.addEventListener('click', function () {
-            if (state.preview) { UI.toast(I.t('ad_demo_readonly'), 'info'); return; }
-            var idx = Number(b.dataset.makeMain);
-            var target = images[idx];
-            var first = images[0];
-            Promise.all([
-              sb.from('product_images').update({ position: idx }).eq('id', first.id),
-              sb.from('product_images').update({ position: 0 }).eq('id', target.id)
-            ]).then(function (r1) {
-              if (r1[0].error) throw r1[0].error;
-              if (r1[1].error) throw r1[1].error;
-              images[idx] = first; images[0] = target;
-              drawImages();
-            }).catch(function (err) { UI.toast(err.message || I.t('error_generic'), 'error'); });
+
+        /* drag-to-reorder by the grip — Pointer Events cover mouse,
+           touch and pen; the grip carries touch-action:none so a touch
+           drag never scrolls the page. During the drag the tile NODE
+           moves inside the grid (no redraw until drop), then the
+           sequence is rebuilt from the DOM order. */
+        var drag = null;
+        hostList.onpointerdown = function (e) {
+          var grip = e.target.closest ? e.target.closest('.tile-grip') : null;
+          if (!grip || state.preview) return;
+          var tile = grip.closest('.img-tile');
+          if (!tile) return;
+          drag = { tile: tile, x0: e.clientX, y0: e.clientY, started: false };
+          try { grip.setPointerCapture(e.pointerId); } catch (err) { /* delegation still delivers the events */ }
+          e.preventDefault();
+        };
+        hostList.onpointermove = function (e) {
+          if (!drag) return;
+          if (!drag.started) {
+            if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < 6) return;
+            drag.started = true;
+            drag.tile.classList.add('is-drag');
+            document.body.classList.add('adm-dragging');
+          }
+          var over = document.elementFromPoint(e.clientX, e.clientY);
+          var target = over && over.closest ? over.closest('#img-list .img-tile') : null;
+          if (target && target !== drag.tile) {
+            var r = target.getBoundingClientRect();
+            hostList.insertBefore(drag.tile, e.clientX < r.left + r.width / 2 ? target : target.nextSibling);
+          }
+        };
+        hostList.onpointerup = hostList.onpointercancel = function () {
+          if (!drag) return;
+          var wasStarted = drag.started;
+          drag.tile.classList.remove('is-drag');
+          document.body.classList.remove('adm-dragging');
+          drag = null;
+          if (!wasStarted) return;
+          var byKey = {};
+          seq.forEach(function (it) { byKey[it.k] = it; });
+          var next = [];
+          qa('.img-tile', hostList).forEach(function (t) {
+            var it = byKey[Number(t.dataset.k)];
+            if (it) next.push(it);
           });
-        });
+          if (next.length === seq.length) {
+            seq = next;
+            syncFromSeq();
+          }
+          drawImages();
+        };
       }
 
       /* ---------- shades UI ---------- */
@@ -2381,23 +2487,41 @@
              an id before images/shades are attached to it */
           if (!saved || !saved.id) throw new Error(I.t('ad_err_row_missing'));
           savedProductId = saved.id;
-          /* upload staged images then link them */
+          /* Run 25: upload the pending images (unchanged upload path —
+             same folder scheme, WebP conversion and rollback) and insert
+             each new row at ITS position in the chosen sequence. A
+             successfully inserted upload becomes a saved row, so a
+             retried save can never upload the same file twice. */
           var folder = 'products/' + (saved.sku || 'misc').toLowerCase().replace(/[^a-z0-9-_]/g, '-');
-          return staged.reduce(function (chain, file, i) {
+          var newItems = seq.filter(function (it) { return it.kind === 'new'; });
+          return newItems.reduce(function (chain, item) {
             return chain.then(function () {
-              return DB.admin.uploadImage('products', folder, file).then(function (url) {
+              return DB.admin.uploadImage('products', folder, item.file).then(function (url) {
                 if (!url) return;
                 uploadedNow.push(url);
                 return sb.from('product_images').insert({
                   product_id: saved.id, url: url, alt: saved.name_en,
-                  position: images.length + i
-                }).then(function (r2) { if (r2.error) throw r2.error; });
+                  position: seq.indexOf(item)
+                }).select().single().then(function (r2) {
+                  if (r2.error) throw r2.error;
+                  item.im = r2.data;
+                  item.kind = 'saved';
+                  item.file = null;
+                  syncFromSeq();
+                });
               });
             });
           }, Promise.resolve()).then(function () {
             /* persist the shade definitions (inserts, updates, deletions,
                staged shade-image uploads) */
             return saveShades(saved.id, uploadedNow);
+          }).then(function () {
+            /* Run 25: persist the chosen order — the first tile in the
+               gallery becomes the main image (position 0) and the rest
+               follow exactly. Writes touch ONLY the position column of
+               rows whose position actually changed: reordering never
+               uploads or deletes a Storage file. */
+            return normalizeSavedPositions();
           }).then(function () {
             /* Run 12: persist the acquisition cost into the admin-only
                product_costs table (empty field removes the row). A

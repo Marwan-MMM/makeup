@@ -862,6 +862,10 @@
       ad_shade_images_hint: 'The first image is the main one for this shade. Different shades can have different numbers of images.',
       ad_img_replace: 'Replace',
       ad_img_move: 'Move',
+      /* Run 25: image ordering */
+      ad_img_reorder_hint: 'Drag an image by its grip or use the arrows to reorder · the first image is the main image',
+      ad_img_left: 'Move left',
+      ad_img_right: 'Move right',
       ad_shade_delete_confirm: 'Delete this shade and its images?',
       ad_shade_saved: 'Shades saved',
       ad_shade_pick: 'Shade (optional)',
@@ -1840,6 +1844,10 @@
       ad_shade_images_hint: 'الصورة الأولى هي الصورة الرئيسية للدرجة. يمكن أن يختلف عدد الصور بين الدرجات.',
       ad_img_replace: 'استبدال',
       ad_img_move: 'نقل',
+      /* Run 25: image ordering */
+      ad_img_reorder_hint: 'اسحب الصورة من مقبضها أو استخدم الأسهم لإعادة الترتيب · الصورة الأولى هي الرئيسية',
+      ad_img_left: 'تحريك لليسار',
+      ad_img_right: 'تحريك لليمين',
       ad_shade_delete_confirm: 'حذف هذه الدرجة وصورها؟',
       ad_shade_saved: 'تم حفظ الدرجات',
       ad_shade_pick: 'الدرجة (اختياري)',

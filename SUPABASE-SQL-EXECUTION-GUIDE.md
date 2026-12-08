@@ -1,4 +1,4 @@
-# Supabase SQL Execution Guide — Run 24
+# Supabase SQL Execution Guide — Run 25
 
 > **TL;DR: Run 18 requires ONE corrective SQL execution —
 > `NO PUBLISH Migration - Corrective Settings Columns.sql`** — it adds the
@@ -11,7 +11,18 @@
 
 ---
 
-## 0. Run 24 — NO new SQL
+## 0. Run 25 — NO new SQL
+
+Run 25 (product image ordering & main image selection) requires NO
+database migration: the existing `product_images.position` column is the
+single ordering column (reused — no new ordering columns or tables), and
+reordering writes ONLY that column. The Supabase Storage layout, the
+centralized WebP conversion and the reference-counted cleanup are
+untouched.
+
+---
+
+## 0-bis. Run 24 — NO new SQL
 
 Run 24 is a mobile-only storefront fix (shade-product availability and
 breadcrumb/title alignment). NO database migration is required: the data
@@ -23,7 +34,7 @@ the owner's pending manual step from the earlier run.
 
 ---
 
-## 0-bis. Run 23 — NO new SQL
+## 0-ter. Run 23 — NO new SQL
 
 Run 23 is a storefront UI + color-preset run (shade-button readability,
 mobile product gallery swipe, three burgundy preset palettes). It needs NO
