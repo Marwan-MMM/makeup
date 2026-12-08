@@ -100,6 +100,28 @@
     if (!shade && shades.length === 1) {
       shade = shades[0]; /* single available shade: select automatically */
     }
+    /* Run 24 (MOBILE ONLY): a shaded product must never open on a dead
+       end. Without a preselection the stock line reads "select a shade
+       first" and both add-to-cart buttons sit disabled — which on a
+       phone reads as the product being sold out even when shades are in
+       stock. Two mobile cases are fixed here:
+       1. multi-shade products open with the first PURCHASABLE shade
+          preselected, so the stock line and the CTA show real
+          availability immediately;
+       2. a deep link / URL param pointing at an OUT-OF-STOCK shade
+          switches to the first purchasable shade instead of presenting
+          the whole product as out of stock — one unavailable shade must
+          never mark the entire product sold out.
+       Availability always comes from the per-shade stock (the same
+       effective-stock rule used app-wide); shade-less products and the
+       desktop flow are untouched (desktop keeps the neutral
+       "select a shade" state it has always had). */
+    if (window.innerWidth < 900) {
+      var purch = function (s) { return !!(s && s.stock > 0); };
+      if (shades.some(purch) && (!shade || !purch(shade))) {
+        shade = shades.find(purch) || shade;
+      }
+    }
     if (shade) selectedImg = 0;
   }
 
@@ -147,6 +169,14 @@
   function stockLine() {
     var p = product;
     if (hasShades() && !shade) {
+      /* Run 24 (MOBILE ONLY): with no shade preselected yet the neutral
+         "select a shade first" line still makes sense — EXCEPT when the
+         whole product is sold out (every active shade at zero). There the
+         label must say Out of stock (the card badge already does), never
+         a soft prompt. Desktop keeps its exact previous wording. */
+      if (DB.effectiveStock(p) <= 0 && window.innerWidth < 900) {
+        return '<p class="pdp-stock is-out"><span class="stock-dot dot-out"></span>' + UI.esc(I.t('out_of_stock')) + '</p>';
+      }
       return '<p class="pdp-stock"><span class="stock-dot dot-low"></span>' + UI.esc(I.t('shade_required')) + '</p>';
     }
     var stock = currentStock();

@@ -1,4 +1,4 @@
-# Supabase SQL Execution Guide — Run 23
+# Supabase SQL Execution Guide — Run 24
 
 > **TL;DR: Run 18 requires ONE corrective SQL execution —
 > `NO PUBLISH Migration - Corrective Settings Columns.sql`** — it adds the
@@ -11,7 +11,19 @@
 
 ---
 
-## 0. Run 23 — NO new SQL
+## 0. Run 24 — NO new SQL
+
+Run 24 is a mobile-only storefront fix (shade-product availability and
+breadcrumb/title alignment). NO database migration is required: the data
+layer changes live in `supabase-client.js` (the legacy in-stock filter now
+applies the same shade-aware rule client-side), and the migrated
+`shop_product_ids()` RPC from the Run 22 SQL file below ALREADY implements
+the shade-aware in-stock rule server-side — executing that file remains
+the owner's pending manual step from the earlier run.
+
+---
+
+## 0-bis. Run 23 — NO new SQL
 
 Run 23 is a storefront UI + color-preset run (shade-button readability,
 mobile product gallery swipe, three burgundy preset palettes). It needs NO
@@ -21,7 +33,7 @@ below is still pending YOUR manual execution from the previous run.
 
 ---
 
-## 0-bis. Run 22 — NEW SQL requiring your manual execution (1 file)
+## 0-ter. Run 22 — NEW SQL requiring your manual execution (1 file)
 
 **File: `NO PUBLISH Migration - New Product Position One.sql`**
 

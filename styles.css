@@ -937,6 +937,19 @@ select.input {
 
 /* ---------------- Page header (interior pages) ---------------- */
 .page-head { padding: clamp(28px, 5vw, 52px) 0 clamp(20px, 3vw, 32px); }
+/* Run 24: the vertical shorthand above resets the container's inline
+   padding to 0, so on narrow screens the breadcrumb and the page title
+   sit flush against the screen edge while the page content keeps the
+   container gutter. Mobile only — the desktop page-head positioning is
+   left exactly as shipped. The inline padding mirrors .container so the
+   breadcrumb, the title and the product grid share one left edge, and
+   long breadcrumbs wrap instead of overflowing. */
+@media (max-width: 767px) {
+  .page-head { padding-inline: 20px; }
+}
+@media (min-width: 768px) and (max-width: 899px) {
+  .page-head { padding-inline: 32px; }
+}
 .page-head .display-1 { margin-top: 8px; }
 .page-head .lead { margin-top: 10px; max-width: 560px; }
 .breadcrumb {

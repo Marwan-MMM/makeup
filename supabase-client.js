@@ -587,7 +587,6 @@
       }
       if (opts.min !== undefined && opts.min !== null && opts.min !== '') q = q.gte('price', Number(opts.min));
       if (opts.max !== undefined && opts.max !== null && opts.max !== '') q = q.lte('price', Number(opts.max));
-      if (opts.inStock) q = q.gt('stock', 0);
       if (opts.featured) q = q.eq('is_featured', true);
       if (opts.bestseller) q = q.eq('is_bestseller', true);
 
@@ -625,6 +624,20 @@
 
   function postProcess(rows, opts) {
     var items = rows.map(normalise);
+    /* Run 24: the "in stock only" filter used to cut rows SERVER-SIDE on
+       the main product stock field (gt stock 0) — for shaded products
+       that field is disabled/zero by design, so shade-available products
+       could disappear from the shop and category listings (the mobile
+       filter sheet is where this filter is mostly used). Availability is
+       now decided by the ONE app-wide rule (effectiveStock: combined
+       active-shade stock, main stock only for shade-less products),
+       applied client-side after normalisation — the same rule the
+       sold-out badges, stock labels and the PDP use, with no duplicate
+       logic and no desktop/mobile split. The migrated
+       shop_product_ids() RPC already applies this rule server-side. */
+    if (opts.inStock) {
+      items = items.filter(function (p) { return effectiveStock(p) > 0; });
+    }
     if (opts.onSale || opts.category === 'flash') {
       items = items.filter(function (p) {
         return p.onSale && (opts.category !== 'flash' || p.flash);
