@@ -929,6 +929,16 @@ select.input {
 @media (max-width: 640px) {
   .banner-content .btn.mt-2 { margin-top: 26px; }
 }
+/* Run 28: "Shop Now" sits a notch lower — from the middle of the left
+   side toward the lower-left of the banner. offset = clamp(12px, 2.5vw,
+   22px) → 12px phones, ~19px tablets, 22px desktop. `position:relative;
+   top` moves ONLY this button (no flow change): the title, overline and
+   content block stay exactly where they were, horizontal alignment,
+   text, size and colors untouched. Remaining bottom clearance stays
+   ≥26px on every viewport (never the bottom edge; the card's 24-56px
+   content padding and min-height keep it unclipped), and the offset is
+   smaller than the existing clearances measured at 1280/768/375px. */
+.banner-content .b-shop-now { position: relative; top: clamp(12px, 2.5vw, 22px); }
 .banner-card .ph { position: absolute; inset: 0; }
 .banner-stack { display: grid; gap: 18px; }
 @media (min-width: 900px) {

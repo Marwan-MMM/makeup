@@ -11,7 +11,24 @@
 
 ---
 
-## 0. Run 26 — TUT Store Brand Defaults (one migration, conditional)
+## 0. Run 28 — Homepage Banner "Shop Now" Position — NO new SQL
+
+Run 28 is a pure presentation change (one scoped CSS rule in styles.css).
+**No migration is needed; no manual Supabase action.**
+
+---
+
+## 0-bis. Run 27 — Brand Logo Removal — NO new SQL
+
+Run 27 fixes the Brand logo removal (pending-state UX + the disabled-save
+root cause) and verifies the existing DB-first, refcounted Storage cleanup.
+It writes only the existing `site_settings.logo_url` column and reuses the
+`brand` bucket, its Storage policies, RLS and the failed-cleanup retry
+queue. **No migration is needed; no manual Supabase action.**
+
+---
+
+## 0-ter. Run 26 — TUT Store Brand Defaults (one migration, conditional)
 
 Run 26 changes the default business identity to English **TUT Store** /
 Arabic **توت ستور**. Code defaults (HTML metadata, JS fallbacks, demo
@@ -30,7 +47,7 @@ provided for the LIVE database:
 
 ---
 
-## 0-bis. Run 25 — NO new SQL
+## 0-ter. Run 25 — NO new SQL
 
 Run 25 (product image ordering & main image selection) requires NO
 database migration: the existing `product_images.position` column is the

@@ -3439,7 +3439,7 @@
         '<div class="field mt-2"><label>' + I.t('ad_set_logo') + '</label>' +
         '<input type="file" class="input" id="st-logo" accept="image/jpeg,image/png,image/webp,image/avif">' +
         '<p class="hint">' + I.t('ad_set_logo_hint') + '</p>' +
-        (s.logo_url ? '<div class="mt-1"><img src="' + esc(s.logo_url) + '" alt="" style="max-height:52px;border:1px solid var(--line);border-radius:2px"></div>' +
+        (s.logo_url ? '<div class="mt-1" id="st-logo-preview"><img src="' + esc(s.logo_url) + '" alt="" style="max-height:52px;border:1px solid var(--line);border-radius:2px"></div>' +
         '<button type="button" class="btn btn-ghost btn-sm mt-1" id="st-logo-remove">' + I.t('ad_set_logo_remove') + '</button>' +
         '<p class="hint" id="st-logo-remove-note"></p>' : '') +
         '</div></div>' +
@@ -3683,6 +3683,14 @@
         cache.settings = null; cache.homepage = null;
         if (typeof DB !== 'undefined' && DB.getSettings) DB.getSettings({ fresh: true }).catch(function () {});
         UI.toast(I.t('ad_set_saved_verified'), 'ok');
+        /* Run 27: a verified save must return its Save buttons to the ready
+           state. When sectionIds is set the section is NOT re-rendered, so
+           without this the clicked button stayed disabled with "Saving…"
+           and every further save in that section was silently dead. */
+        Array.prototype.forEach.call(host.querySelectorAll('.b-save'), function (b) {
+          b.disabled = false;
+          b.textContent = I.t('ad_set_save_changes');
+        });
         try {
           if (sectionIds && settingsBaseline !== null) {
             var cur = JSON.parse(settingsSnapshot());
@@ -3754,6 +3762,67 @@
           saveFail(btn, err, errNote);
         });
       });
+
+      /* ---------- Run 27: Remove Logo — pending state until Save ----------
+         The existing save flow reads #st-logo-remove.classList 'on' and
+         then: settings logo_url -> NULL/'' FIRST, verify, and only after
+         a confirmed database update removes the file via the refcounted
+         removeIfUnreferenced (uncertainty -> skip + retry queue). This
+         handler only arms/cancels that pending removal — nothing is
+         deleted until Save Changes succeeds. */
+      (function () {
+        var rm = q('#st-logo-remove'), note = q('#st-logo-remove-note'), prev = q('#st-logo-preview');
+        if (!rm || !note) return;
+        /* text-wordmark preview that replaces the image while removal is
+           pending (uses the LIVE brand-name field values) */
+        function wordmarkPreview() {
+          var name = (I.lang === 'ar' ? (val(f('brand-ar')) || val(f('brand-en')) || 'توت ستور')
+                                       : (val(f('brand-en')) || val(f('brand-ar')) || 'TUT Store'));
+          var words = String(name).trim().split(/\s+/);
+          var main = esc(words.shift() || '');
+          var sub = esc(words.join(' '));
+          return '<div id="st-logo-wordmark" style="display:inline-flex;align-items:baseline;gap:7px;' +
+            'border:1px dashed var(--line);border-radius:2px;padding:9px 16px">' +
+            '<span style="font-family:Georgia,serif;font-weight:700;font-size:19px;color:var(--ink)">' + main + '</span>' +
+            (sub ? '<span style="font-family:Georgia,serif;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-2)">' + sub + '</span>' : '') +
+            '</div>';
+        }
+        function armPending() {
+          rm.classList.add('on');
+          if (prev) prev.style.display = 'none';
+          note.innerHTML = wordmarkPreview() +
+            '<span style="color:var(--danger);display:block;margin-top:6px">' + I.t('ad_set_logo_remove_pending') + '</span> ' +
+            '<a href="#" id="st-logo-remove-cancel" style="color:var(--ink-2)">' + I.t('ad_set_logo_remove_cancel') + '</a>';
+          var c = q('#st-logo-remove-cancel');
+          if (c) c.addEventListener('click', function (e) {
+            e.preventDefault();
+            cancelPending();
+          });
+        }
+        function cancelPending() {
+          rm.classList.remove('on');
+          if (prev) prev.style.display = '';
+          note.textContent = '';
+        }
+        rm.addEventListener('click', function () {
+          if (state.preview) { UI.toast(I.t('ad_demo_readonly'), 'info'); return; }
+          if (rm.classList.contains('on')) return; /* already pending */
+          UI.confirm({
+            title: I.t('ad_set_logo_remove_title'),
+            text: I.t('ad_set_logo_remove_msg'),
+            okLabel: I.t('ad_set_logo_remove'),
+            danger: true
+          }).then(function (ok) {
+            if (ok) armPending();
+          });
+        });
+        /* picking a replacement file cancels a pending removal — the save
+           flow would upload the new file anyway (upload branch wins) */
+        var fi = q('#st-logo');
+        if (fi) fi.addEventListener('change', function () {
+          if (fi.files && fi.files[0] && rm.classList.contains('on')) cancelPending();
+        });
+      })();
 
       /* ---------- Contact section: dedicated Save Changes ---------- */
       q('#st-save-contact').addEventListener('click', function () {
