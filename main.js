@@ -556,10 +556,10 @@
   ];
 
   function wordmarkHtml(s) {
-    var name = I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en || 'Blush Beauty') : (s.brand_name_en || s.brand_name_ar || 'Blush Beauty');
+    var name = I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en || 'توت ستور') : (s.brand_name_en || s.brand_name_ar || 'TUT Store');
     var words = String(name).trim().split(/\s+/);
-    var main = words.shift() || 'Blush';
-    var sub = words.join(' ') || 'Beauty';
+    var main = words.shift() || 'TUT';
+    var sub = words.join(' ') || 'Store';
     return '<span class="brand-main">' + esc(main) + '</span><span class="brand-sub">' + esc(sub) + '</span>';
   }
   /* Run 19: the wordmark follows the active language immediately — the
@@ -882,12 +882,12 @@
       if (!live && s && (s.brand_name_en || s.brand_name_ar)) {
         live = I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en) : (s.brand_name_en || s.brand_name_ar);
       }
-      rights.textContent = I.t('ft_rights', { y: new Date().getFullYear(), brand: live || 'Blush Beauty' });
+      rights.textContent = I.t('ft_rights', { y: new Date().getFullYear(), brand: live || 'TUT Store' });
       }).catch(function () {
         var rights = host.querySelector('[data-foot-rights]');
         if (rights) {
           var liveName = (window.BB_BRAND && BB_BRAND.brandName(BB_BRAND.cached(), I.lang)) ||
-            (s && (I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en) : (s.brand_name_en || s.brand_name_ar))) || 'Blush Beauty';
+            (s && (I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en) : (s.brand_name_en || s.brand_name_ar))) || 'TUT Store';
           rights.textContent = I.t('ft_rights', { y: new Date().getFullYear(), brand: liveName });
         }
         var care = host.querySelector('[data-foot-care]');

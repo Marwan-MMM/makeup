@@ -45,7 +45,7 @@
       '<p style="color:var(--ink-2);margin-bottom:20px">' + UI.esc(I.t('pdp_not_found_text')) + '</p>' +
       '<a class="btn btn-primary b-continue-filled" href="shop.html">' + UI.esc(I.t('continue_shopping')) + '</a>' +
       '</div>';
-    document.title = (window.BB_BRAND && BB_BRAND.brandName(BB_BRAND.cached(), I.lang)) || 'Blush Beauty';
+    document.title = (window.BB_BRAND && BB_BRAND.brandName(BB_BRAND.cached(), I.lang)) || 'TUT Store';
   }
 
   function render() {
@@ -67,7 +67,7 @@
       selectedImg = 0;
       shade = null;
       UI.registerShareProduct(p); /* for the PDP share button */
-      var bn = (window.BB_BRAND && BB_BRAND.brandName(BB_BRAND.cached(), I.lang)) || 'Blush Beauty';
+      var bn = (window.BB_BRAND && BB_BRAND.brandName(BB_BRAND.cached(), I.lang)) || 'TUT Store';
       document.title = p.nameEn + ' | ' + bn;
       /* Shades load independently: if the shades migration has not run
          yet (or the product simply has none) the PDP works unchanged. */

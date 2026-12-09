@@ -11,7 +11,26 @@
 
 ---
 
-## 0. Run 25 — NO new SQL
+## 0. Run 26 — TUT Store Brand Defaults (one migration, conditional)
+
+Run 26 changes the default business identity to English **TUT Store** /
+Arabic **توت ستور**. Code defaults (HTML metadata, JS fallbacks, demo
+catalog, schema defaults) were updated in code. ONE migration file is
+provided for the LIVE database:
+
+- File: `NO PUBLISH Migration - TUT Store Brand Defaults.sql`
+- When: ONLY if the live `site_settings` row still stores the old
+  defaults ("Blush Beauty" / "بلاش بيوتي" / "بلَش بيوتي" and the matching
+  WhatsApp greetings). If the operator already saved custom names, those
+  are preserved and the migration changes nothing for them.
+- How: Supabase Dashboard → SQL Editor → paste → Run (idempotent).
+- Safety: guarded UPDATEs touching ONLY the exact old-default strings;
+  custom names, logos, social-sharing text, RLS and all other settings
+  are untouched. A verification SELECT is included at the end.
+
+---
+
+## 0-bis. Run 25 — NO new SQL
 
 Run 25 (product image ordering & main image selection) requires NO
 database migration: the existing `product_images.position` column is the
@@ -22,7 +41,7 @@ untouched.
 
 ---
 
-## 0-bis. Run 24 — NO new SQL
+## 0-ter. Run 24 — NO new SQL
 
 Run 24 is a mobile-only storefront fix (shade-product availability and
 breadcrumb/title alignment). NO database migration is required: the data

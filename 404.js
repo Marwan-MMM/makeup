@@ -10,7 +10,7 @@
         : 'The page you are looking for does not exist or has moved.';
     document.querySelector('.empty-state .btn').textContent =
       I.lang === 'ar' ? 'العودة إلى الرئيسية' : 'Back to Home';
-    document.title = I.lang === 'ar' ? 'الصفحة غير موجودة \u2014 بلاش بيوتي' : 'Page Not Found \u2014 Blush Beauty';
+    document.title = I.lang === 'ar' ? 'الصفحة غير موجودة \u2014 توت ستور' : 'Page Not Found \u2014 TUT Store';
   }
   document.addEventListener('lang:change', render);
   render();
