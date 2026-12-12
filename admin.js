@@ -3351,18 +3351,8 @@
         '<div class="field mt-2"><label>' + I.t('ad_set_navlogo') + '</label>' +
         '<input type="file" class="input" id="st-navbar-logo" accept="image/png,.png">' +
         '<p class="hint">' + I.t('ad_set_navlogo_hint') + '</p>' +
-        /* Run 31: the preview is large enough to actually inspect the
-           artwork, reports the file's REAL pixel dimensions once
-           loaded, and renders a navbar strip that shows exactly how
-           the logo will appear at desktop navbar size (transparent
-           margins included — the navbar itself trims them for its
-           display copy; the uploaded file is never modified). */
         '<div class="mt-1" id="st-navlogo-preview"' + (s.navbar_logo_url ? '' : ' hidden') + '>' +
-        '<img id="st-navlogo-img" class="st-navlogo-img" src="' + esc(s.navbar_logo_url || '') + '" alt="">' +
-        '<p class="hint" id="st-navlogo-dims" style="margin-top:4px"></p>' +
-        '<div class="navlogo-navprev" id="st-navlogo-navprev"><img id="st-navlogo-navprev-img" src="' + esc(s.navbar_logo_url || '') + '" alt=""></div>' +
-        '<p class="hint" style="margin-top:2px">' + I.t('ad_set_navlogo_navprev') + '</p>' +
-        '<p class="hint">' + I.t('ad_set_navlogo_trim_note') + '</p>' +
+        '<img id="st-navlogo-img" src="' + esc(s.navbar_logo_url || '') + '" alt="" style="max-height:52px;max-width:220px;border:1px solid var(--line);border-radius:2px;object-fit:contain;background:var(--surface-2)">' +
         '</div>' +
         (s.navbar_logo_url ? '<button type="button" class="btn btn-ghost btn-sm mt-1" id="st-navlogo-remove">' + I.t('ad_set_navlogo_remove') + '</button>' : '') +
         '<p class="hint" id="st-navlogo-note"></p>' +
@@ -3842,25 +3832,9 @@
             if (img) img.src = String(reader.result || '');
             if (prev) prev.hidden = false;
             note.textContent = I.t('ad_set_navlogo_preview_note');
-            /* Run 31: selected file → also refresh dimensions + navbar preview */
-            var np = q('#st-navlogo-navprev-img');
-            if (np) np.src = String(reader.result || '');
           };
           reader.readAsDataURL(file);
         });
-        /* Run 31: real pixel dimensions + live navbar preview whenever
-           the preview img loads (saved logo or pending selection). */
-        var dims = q('#st-navlogo-dims'), navPrev = q('#st-navlogo-navprev');
-        function reportDims() {
-          var w = img.naturalWidth, h = img.naturalHeight;
-          if (!w || !h) return;
-          if (dims) dims.textContent = I.t('ad_set_navlogo_dims').replace('%d1', w).replace('%d2', h);
-          if (navPrev) navPrev.hidden = false;
-        }
-        if (img) {
-          img.addEventListener('load', reportDims);
-          if (img.complete && img.naturalWidth) reportDims();
-        }
       })();
 
       /* ---------- Contact section: dedicated Save Changes ---------- */

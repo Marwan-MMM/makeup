@@ -58,40 +58,6 @@
 .adm-side-foot a:hover, .adm-side-foot button:hover { background: rgba(251, 249, 246, .07); color: #fff; }
 
 .adm-lang-row { display: flex; gap: 8px; padding: 0 4px; }
-
-/* Run 31: navbar logo preview — large enough to inspect the artwork on
-   a checkerboard that makes transparent margins visible, plus a pink
-   strip that previews the logo at real desktop-navbar scale. */
-.st-navlogo-img {
-  max-height: 120px;
-  max-width: 320px;
-  object-fit: contain;
-  display: block;
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  padding: 6px;
-  background:
-    repeating-conic-gradient(var(--surface-2) 0% 25%, var(--bg) 0% 50%) 0 0 / 16px 16px;
-}
-.navlogo-navprev {
-  margin-top: 10px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 0 16px;
-  height: 62px;
-  border-radius: 4px;
-  background: #F72585; /* the Run 14 navbar pink — exact preview of the live bar */
-  overflow: hidden;
-}
-.navlogo-navprev img {
-  height: 46px;              /* mirrors .navbar-logo-img at <600px widths */
-  width: auto;
-  max-width: 60%;
-  object-fit: contain;
-  display: block;
-}
-.navlogo-navprev[hidden] { display: none; }
 .adm-lang-btn {
   flex: 1;
   padding: 7px 0;
