@@ -32,7 +32,15 @@
   --radius-lg: 4px;
   --shadow-1: 0 1px 2px rgba(44, 40, 35, .05), 0 2px 8px rgba(44, 40, 35, .05);
   --shadow-2: 0 10px 34px rgba(44, 40, 35, .13);
-  --header-h: 62px;
+  /* Run 35: RESTORED to Run 33's 70px. Run 34 briefly set this to 64px
+     and that was the layout regression: --header-h sizes the navbar on
+     EVERY viewport below 960px (not just phones), so tablets 600-959px
+     and the 900-959px sticky offsets (shop-side, cart summary) shifted
+     with it, and every page's header band changed height. Run 33 is the
+     visual baseline: 70px below 960px, 72px at >=960px (unchanged).
+     The two --header-h consumers outside the header are >=900px sticky
+     offsets; they get Run 33 values back with this single line. */
+  --header-h: 70px;
   --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Playfair Display', Georgia, serif;
 }
@@ -381,22 +389,68 @@ select.input {
    to the right in RTL too. Subtle: the word still reads as sitting
    directly underneath "Blush". */
 .site-header .brand-sub { color: var(--t-navbar-logo-sub, #FFFFFF); display: block; margin-top: 3px; margin-left: 2px; }
-/* Run 29: navbar PNG logo (brand settings) — replaces the text wordmark
-   when configured. Fixed height keeps it inside the existing navbar
-   dimensions; width:auto + object-fit:contain preserve the ORIGINAL
-   aspect ratio (never stretched or distorted); max-width keeps wide
-   logos inside the header grid on small screens. Works identically in
-   the mobile drawer and does not affect RTL layout (images are
-   direction-neutral). No logo → the text wordmark renders as before. */
+/* Run 31: navbar PNG logo (brand settings) — replaces the text wordmark
+   when configured. Run 29 capped the box at 42px tall; on a typical
+   square 2048×2048 master carrying transparent margins the artwork then
+   rendered at ~17-25px and was unreadable. Fixes, without touching the
+   uploaded file:
+   1) a noticeably larger, responsive box that still fits --header-h
+      (46px on the 62px navbar, 54px on the >=600px 72px navbar, 44px in
+      the drawer) — chosen against the real header metrics, not oversized;
+   2) object-fit:contain + width:auto — the ORIGINAL aspect ratio is
+      always preserved; the box is never forced square;
+   3) main.js builds a cached display copy with fully-transparent outer
+      margins trimmed, so the ARTWORK — not empty margin — fills the box.
+      Any failure keeps the original URL. No logo → the text wordmark
+      renders as before. Vertical centering comes from .header-grid's
+      align-items:center; RTL is unaffected (images are direction-neutral). */
+/* Run 35 FINAL logo sizing — Run 33's layout with a non-dominating
+   logo. History of the box (the uploaded PNG and the margin-trim are
+   untouched throughout): Run 31-33 put 54px on the 72px desktop bar
+   and 48-56px on the 70px phone bar — 0.75/0.69-0.80 of the bar,
+   which reads oversized next to 13.5px nav links (the trimmed display
+   copy fills the box, so box = VISIBLE artwork; transparent padding in
+   the 2048px master plays no role). Run 34 fixed the proportion but
+   also shrank the <960px navbar (64px) — a layout regression, reverted
+   above. Final values, tuned per band on the RESTORED Run 33 bars:
+   - Phones (<600px, 70px bar): clamp(44px, 12vw, 48px)
+     -> 44px @320, 45px @375, 47px @390, 48px @430 (ratio 0.62-0.68).
+       Bigger than Run 31's too-small 40px, clearly smaller than Run
+       33's oversized 48-56px cap height, still the dominant brand
+       surface on the phone.
+   - Tablet/desktop (>=600px, 72px bar at >=960px): clamp(38px, 3.2vw,
+     42px) -> 38px @600-1024, ~41px @1280, 42px @1366-1920
+     (ratio 0.52-0.58 — subordinate to the nav links, as a block mark
+     should be).
+   - Drawer: clamp(38px, 10vw, 42px).
+   Same clamp pattern in every band (shared floor/cap idiom, no
+   per-device hardcodes); object-fit:contain + width:auto preserve the
+   artwork aspect exactly; vertical centering comes from
+   .header-grid's align-items:center; the wordmark fallback and EN/AR
+   handling are unchanged. Sharpness: the 128px trimmed display copy
+   (Run 33) is ~3x the box at 1x DPR. */
 .navbar-logo-img {
   display: block;
-  height: clamp(30px, 4.5vw, 42px);
+  height: clamp(44px, 12vw, 48px);
   width: auto;
-  max-width: min(48vw, 220px);
+  max-width: min(56vw, 260px);
   object-fit: contain;
   border-radius: 2px;
 }
-.mobile-drawer .navbar-logo-img { height: clamp(30px, 6vw, 38px); max-width: 60vw; }
+@media (min-width: 600px) {
+  .navbar-logo-img { height: clamp(38px, 3.2vw, 42px); }
+}
+.mobile-drawer .navbar-logo-img { height: clamp(38px, 10vw, 42px); max-width: 62vw; }
+/* Run 33: ultra-narrow phones (<=374px) — the larger logo needs ~10px
+   more row width, and the 320px header was ALREADY 13px over the
+   viewport before this run (fixed 40px grid side padding + 14px gaps +
+   a ~200px actions cluster). Spacing-only trim: grid gap 14px -> 9px
+   and side padding 20px -> 10px. No element is resized, removed or
+   restyled — the same icons, logo and layout remain, with ~17px of
+   slack at 320px. >374px is untouched. */
+@media (max-width: 374px) {
+  .header-grid { gap: 9px; padding-inline: 10px; }
+}
 /* Run 14: small (13.5px) desktop nav links go SOLID BLACK on #F72585 —
    5.56:1, the only color that passes WCAG AA for small text on this
    background (white manages only 3.78:1). Hover feedback is now an
@@ -932,30 +986,58 @@ select.input {
 .banner-content {
   position: relative;
   z-index: 1;
-  align-self: center;
+  /* Run 32: the content BOX now spans the full banner so the pinned
+     button can center against the BANNER and anchor to its bottom edge
+     — not against the old 560px left column. width:100% is REQUIRED
+     here: .banner-card is a ROW flex container, so align-self:stretch
+     stretches only the height (that is what anchors the button to the
+     card bottom); the main-axis width must be explicit. The TEXT
+     itself keeps its exact previous wrap width via the max-width just
+     below. */
+  align-self: stretch;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   padding: clamp(24px, 5vw, 56px);
-  max-width: 560px;
+  /* Run 32: extra bottom padding RESERVES the pinned button's zone so
+     the headline/overline can never reach it — no overlap by
+     construction, on every viewport, LTR and RTL. */
+  padding-bottom: calc(clamp(24px, 5vw, 56px) + 46px);
+  max-width: none;
 }
+.banner-content .overline, .banner-content .display-2 { max-width: 560px; }
 .banner-content .display-2 { margin-block: 8px 10px; }
-/* Mobile-only CTA nudge (round 8 addendum): "Shop now" sits ~10px lower
-   on small screens — still comfortably inside the card (the card is
-   min-height based, so it grows with the content instead of clipping)
-   and well clear of the headline above it. Desktop keeps .mt-2 (16px)
-   untouched; horizontal alignment and size unchanged. */
-@media (max-width: 640px) {
-  .banner-content .btn.mt-2 { margin-top: 26px; }
+/* Run 32: "Shop Now" is pinned to the BOTTOM-CENTER of the banner
+   (was: inside the left-aligned text column, nudged a little lower by
+   the Run 28 `position:relative; top` offset). Physical `left:50%` +
+   translateX(-50%) center the button within the FULL banner width and
+   are direction-neutral, so LTR and RTL (Arabic) banners both get a
+   true visual center. `bottom: clamp(16px, 2.5vw, 24px)` keeps a
+   comfortable clearance from the bottom edge (16px phones, ~19px
+   tablets, 24px desktop). Appearance, size, colors, typography and the
+   link behavior are untouched — only the position changed. The button
+   stays inside .banner-content (z-index 1) so it renders above the
+   cover image / placeholder, and the extra padding-bottom below
+   RESERVES its zone: the headline/overline can never run into the
+   button on any viewport — no overlap by construction. Supersedes the
+   Run 28 relative-top offset and the round-8 mobile-only margin nudge,
+   both removed. Admin banner management is unaffected (storefront
+   rendering only). */
+.banner-content .b-shop-now {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(16px, 2.5vw, 24px);
+  transform: translateX(-50%);
+  margin-top: 0; /* neutralize the in-flow .mt-2 — positioning is absolute now */
+  white-space: nowrap;
 }
-/* Run 28: "Shop Now" sits a notch lower — from the middle of the left
-   side toward the lower-left of the banner. offset = clamp(12px, 2.5vw,
-   22px) → 12px phones, ~19px tablets, 22px desktop. `position:relative;
-   top` moves ONLY this button (no flow change): the title, overline and
-   content block stay exactly where they were, horizontal alignment,
-   text, size and colors untouched. Remaining bottom clearance stays
-   ≥26px on every viewport (never the bottom edge; the card's 24-56px
-   content padding and min-height keep it unclipped), and the offset is
-   smaller than the existing clearances measured at 1280/768/375px. */
-.banner-content .b-shop-now { position: relative; top: clamp(12px, 2.5vw, 22px); }
 .banner-card .ph { position: absolute; inset: 0; }
+/* Run 32: the placeholder's decorative watermark (initials + note) is
+   centered in the card; lift it above the pinned button's zone so even
+   this decorative text never runs under the button. Real image banners
+   are unaffected. */
+.banner-card .ph { padding-bottom: 44px; }
 .banner-stack { display: grid; gap: 18px; }
 @media (min-width: 900px) {
   .banner-card { min-height: 280px; }
