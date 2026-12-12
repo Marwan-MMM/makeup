@@ -567,30 +567,111 @@
     var sub = words.join(' ');
     return '<span class="brand-main">' + esc(main) + '</span>' + (sub ? '<span class="brand-sub">' + esc(sub) + '</span>' : '');
   }
-  /* Run 29: navbar logo feature — a configured PNG (settings
+  /* Run 29 + Run 31: navbar logo feature — a configured PNG (settings
      navbar_logo_url) replaces the text wordmark in the navbar on
      desktop AND in the mobile drawer; CSS keeps the original aspect
-     ratio (fixed height, width auto). Removing the logo restores the
-     exact text name — no empty container, no broken image. The
-     English/Arabic name fields stay editable and keep driving the
-     footer wordmark, tab titles, favicon and share metadata. */
+     ratio (height box + width auto + object-fit:contain). Removing the
+     logo restores the exact text name — no empty container, no broken
+     image. The English/Arabic name fields stay editable and keep
+     driving the footer wordmark, tab titles, favicon and share
+     metadata. The src carries a version param (same cache-busting
+     pattern as the Run 19 favicon) so a replaced logo is never stale. */
   function brandSlotHtml(s) {
     var logo = s && s.navbar_logo_url ? String(s.navbar_logo_url) : '';
     if (logo) {
       var alt = I.lang === 'ar' ? (s.brand_name_ar || s.brand_name_en || 'خَيَال') : (s.brand_name_en || s.brand_name_ar || 'Khayal');
-      return '<img class="navbar-logo-img" src="' + esc(logo) + '" alt="' + esc(alt) + '">';
+      var src = logo + (logo.indexOf('?') > -1 ? '&' : '?') + 'v=bb31';
+      return '<img class="navbar-logo-img" src="' + esc(src) + '" alt="' + esc(alt) + '">';
     }
     return wordmarkHtml(s);
+  }
+  /* Run 31: transparent-margin display copy. A square master PNG very
+     often carries large FULLY TRANSPARENT margins around the artwork;
+     inside a navbar-height box with object-fit:contain the visible
+     artwork then renders at a fraction of the box and becomes hard to
+     read (the reported 2048×2048 case). After the original URL paints,
+     fetch it, measure the alpha bounding box and — ONLY when margins
+     exceed ~2% per side — redraw just the artwork into a small canvas
+     (up to 128px — Run 33, crisp on 2x-3x DPR phone screens) and swap
+     the src to that cached
+     data: URL. The uploaded file in Supabase is NEVER modified; the
+     original stays the fallback: any fetch/decode/CORS/canvas failure
+     simply keeps the original image, exactly as Run 29 did. */
+  var TRIM_CACHE_KEY = 'bb_navlogo_trim_v1';
+  function trimCache() {
+    try { return JSON.parse(localStorage.getItem(TRIM_CACHE_KEY) || '{}'); } catch (e) { return {}; }
+  }
+  function trimSave(url, dataUrl) {
+    try {
+      var c = trimCache();
+      c[url] = dataUrl;
+      var keys = Object.keys(c);
+      if (keys.length > 6) delete c[keys[0]];
+      localStorage.setItem(TRIM_CACHE_KEY, JSON.stringify(c));
+    } catch (e) { /* storage full or blocked — trimming is optional */ }
+  }
+  function applyLogoTrim(imgEl, url) {
+    if (!url) return;
+    var cached = trimCache()[url];
+    if (cached) { imgEl.src = cached; return; }
+    if (!window.fetch || !document.createElement('canvas').getContext) return;
+    fetch(url, { mode: 'cors' }).then(function (r) {
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.blob();
+    }).then(function (blob) {
+      if (blob.type && !/^image\/(png|webp)$/i.test(blob.type)) return null; /* JPEG etc. keep as-is */
+      return new Promise(function (res, rej) {
+        var o = URL.createObjectURL(blob), im = new Image();
+        im.onload = function () { URL.revokeObjectURL(o); res(im); };
+        im.onerror = function () { URL.revokeObjectURL(o); rej(new Error('decode')); };
+        im.src = o;
+      });
+    }).then(function (im) {
+      if (!im) return;
+      var w = im.naturalWidth, h = im.naturalHeight;
+      if (!w || !h) return;
+      var cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      var cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(im, 0, 0);
+      var d;
+      try { d = cx.getImageData(0, 0, w, h).data; } catch (e) { return; } /* tainted canvas — keep original */
+      var x0 = w, y0 = h, x1 = -1, y1 = -1;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          if (d[(y * w + x) * 4 + 3] > 8) {
+            if (x < x0) x0 = x;
+            if (x > x1) x1 = x;
+            if (y < y0) y0 = y;
+            if (y > y1) y1 = y;
+          }
+        }
+      }
+      if (x1 < 0) return; /* fully transparent — nothing sensible to show */
+      var aw = x1 - x0 + 1, ah = y1 - y0 + 1;
+      if (aw >= w * 0.98 && ah >= h * 0.98) return; /* <2% margins — no benefit */
+      var k = Math.min(128 / Math.max(ah, aw), 4); /* Run 33: 112 -> 128 for 3x-DPR clarity */
+      var out = document.createElement('canvas');
+      out.width = Math.max(1, Math.round(aw * k));
+      out.height = Math.max(1, Math.round(ah * k));
+      out.getContext('2d').drawImage(cv, x0, y0, aw, ah, 0, 0, out.width, out.height);
+      var dataUrl = out.toDataURL('image/png');
+      trimSave(url, dataUrl);
+      if (imgEl.isConnected) imgEl.src = dataUrl;
+    }).catch(function () { /* keep the original URL */ });
   }
   /* Run 29: update EVERY brand slot (desktop navbar + mobile drawer).
      The drawer previously carried a HARDCODED "BLUSH BEAUTY" wordmark
      that no updater ever touched — exactly why the old name persisted
      on mobile after the configured name changed. The footer wordmark
-     stays text-based by design. */
+     stays text-based by design. Run 31: each logo slot then gets the
+     trimmed display copy (async, cached). */
   function updateBrandSlots(s) {
     var html = brandSlotHtml(s || {});
     document.querySelectorAll('[data-brand-slot]').forEach(function (slot) {
       slot.innerHTML = html;
+      var img = slot.querySelector('.navbar-logo-img');
+      if (img && s && s.navbar_logo_url) applyLogoTrim(img, img.src);
     });
   }
   /* Run 19: the wordmark follows the active language immediately — the
