@@ -291,16 +291,19 @@
     /* Run 16: appearance customization — demo starts with the ORIGINAL
        theme (null config) and no saved presets. */
     theme_config: null,
-    brand_name_en: 'TUT Store',
-    brand_name_ar: 'توت ستور',
+    /* Run 29: default identity Khayal / خَيَال; navbar_logo_url is the
+       new optional navbar PNG setting (Run 29 feature). */
+    brand_name_en: 'Khayal',
+    brand_name_ar: 'خَيَال',
     logo_url: '',
+    navbar_logo_url: '',
     tagline_en: 'Makeup and fragrance, carefully edited for Egypt.',
     tagline_ar: 'مكياج وعطور منتقاة بعناية لسوق مصر.',
     contact_email: '',
     contact_phone: '',
     whatsapp_number: '',
-    whatsapp_message_en: 'Hello TUT Store! I would like to ask about a product.',
-    whatsapp_message_ar: 'مرحباً بتوت ستور! أود الاستفسار عن أحد المنتجات.',
+    whatsapp_message_en: 'Hello Khayal! I would like to ask about a product.',
+    whatsapp_message_ar: 'مرحباً بخَيَال! أود الاستفسار عن أحد المنتجات.',
     instagram_url: '',
     working_hours: '',
     show_subcategories: true,

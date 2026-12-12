@@ -381,6 +381,22 @@ select.input {
    to the right in RTL too. Subtle: the word still reads as sitting
    directly underneath "Blush". */
 .site-header .brand-sub { color: var(--t-navbar-logo-sub, #FFFFFF); display: block; margin-top: 3px; margin-left: 2px; }
+/* Run 29: navbar PNG logo (brand settings) — replaces the text wordmark
+   when configured. Fixed height keeps it inside the existing navbar
+   dimensions; width:auto + object-fit:contain preserve the ORIGINAL
+   aspect ratio (never stretched or distorted); max-width keeps wide
+   logos inside the header grid on small screens. Works identically in
+   the mobile drawer and does not affect RTL layout (images are
+   direction-neutral). No logo → the text wordmark renders as before. */
+.navbar-logo-img {
+  display: block;
+  height: clamp(30px, 4.5vw, 42px);
+  width: auto;
+  max-width: min(48vw, 220px);
+  object-fit: contain;
+  border-radius: 2px;
+}
+.mobile-drawer .navbar-logo-img { height: clamp(30px, 6vw, 38px); max-width: 60vw; }
 /* Run 14: small (13.5px) desktop nav links go SOLID BLACK on #F72585 —
    5.56:1, the only color that passes WCAG AA for small text on this
    background (white manages only 3.78:1). Hover feedback is now an

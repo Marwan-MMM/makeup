@@ -72,16 +72,6 @@
     var map = { paid: 'pill-ok', unpaid: 'pill-ink', failed: 'pill-danger', refunded: 'pill-warn', partial: 'pill-warn' };
     return pill(I.t(I.payKey(ps)), map[ps] || '');
   }
-  function depPill(ds) {
-    var map = {
-      awaiting_verification: ['pay_deposit_awaiting', 'pill-warn'],
-      verified: ['pay_deposit_verified', 'pill-ok'],
-      rejected: ['pay_deposit_rejected', 'pill-danger'],
-      awaiting_deposit: ['pay_deposit_none', '']
-    };
-    var m = map[ds || 'awaiting_deposit'] || [ds, ''];
-    return pill(I.t(m[0]), m[1]);
-  }
   function stockPill(p) {
     /* Run 22: the SAME availability rule as the storefront — products
        with shades are judged by their combined active shade stock (the
@@ -2876,9 +2866,6 @@
       '<select class="input" id="o-pay"><option value="all">' + I.t('ad_all_payment') + '</option>' +
       PAYMENTS.map(function (s) { return '<option value="' + s + '">' + I.t(I.payKey(s)) + '</option>'; }).join('') +
       '</select>' +
-      '<select class="input" id="o-dep"><option value="all">' + I.t('ad_all_deposit') + '</option>' +
-      ['awaiting_verification', 'verified', 'rejected'].map(function (s) { return '<option value="' + s + '">' + I.t('pay_deposit_' + (s === 'awaiting_verification' ? 'awaiting' : s)) + '</option>'; }).join('') +
-      '</select>' +
       '<input class="input" type="date" id="o-from" aria-label="' + I.t('ad_from_date') + '">' +
       '<input class="input" type="date" id="o-to" aria-label="' + I.t('ad_to_date') + '">' +
       '</div>' +
@@ -2887,17 +2874,15 @@
     q('#o-search').value = ordUi.search;
     q('#o-status').value = ordUi.status;
     q('#o-pay').value = ordUi.payment;
-    q('#o-dep').value = ordUi.deposit || 'all';
     q('#o-from').value = ordUi.from;
     q('#o-to').value = ordUi.to;
-    ['o-search', 'o-status', 'o-pay', 'o-dep', 'o-from', 'o-to'].forEach(function (id) {
+    ['o-search', 'o-status', 'o-pay', 'o-from', 'o-to'].forEach(function (id) {
       var el = q('#' + id);
       var ev = id === 'o-search' ? 'input' : 'change';
       el.addEventListener(ev, function () {
         ordUi.search = q('#o-search').value;
         ordUi.status = q('#o-status').value;
         ordUi.payment = q('#o-pay').value;
-        ordUi.deposit = q('#o-dep').value;
         ordUi.from = q('#o-from').value;
         ordUi.to = q('#o-to').value;
         ordUi.shown = 25;
@@ -2914,7 +2899,6 @@
           if (term && (o.order_number + ' ' + (o.phone || '') + ' ' + (o.full_name || '')).toLowerCase().indexOf(term) === -1) return false;
           if (ordUi.status !== 'all' && o.status !== ordUi.status) return false;
           if (ordUi.payment !== 'all' && o.payment_status !== ordUi.payment) return false;
-          if ((ordUi.deposit || 'all') !== 'all' && (o.deposit_status || 'awaiting_deposit') !== ordUi.deposit) return false;
           if (ordUi.from && new Date(o.created_at) < new Date(ordUi.from + 'T00:00:00')) return false;
           if (ordUi.to && new Date(o.created_at) > new Date(ordUi.to + 'T23:59:59')) return false;
           return true;
@@ -2923,7 +2907,7 @@
         q('#o-table').innerHTML =
           '<div class="adm-table-wrap"><table class="adm-table"><thead><tr>' +
           '<th>' + I.t('ad_th_order') + '</th><th>' + I.t('ad_th_customer') + '</th><th>' + I.t('ad_th_date') + '</th>' +
-          '<th>' + I.t('ad_th_status') + '</th><th>' + I.t('ad_th_payment') + '</th><th>' + I.t('ad_th_deposit') + '</th><th>' + I.t('ad_th_total') + '</th><th></th>' +
+          '<th>' + I.t('ad_th_status') + '</th><th>' + I.t('ad_th_payment') + '</th><th>' + I.t('ad_th_total') + '</th><th></th>' +
           '</tr></thead><tbody>' +
           (rows.length ? rows.map(function (o) {
             return '<tr>' +
@@ -2932,11 +2916,10 @@
               '<td>' + I.fmtDateTime(o.created_at) + '</td>' +
               '<td>' + statusPill(o.status) + '</td>' +
               '<td>' + payPill(o.payment_status) + '</td>' +
-              '<td>' + depPill(o.deposit_status) + '</td>' +
               '<td class="num-cell"><b>' + money(o.total) + '</b></td>' +
               '<td><div class="row-actions"><button type="button" class="icon-sm" data-open="' + esc(o.id) + '" aria-label="' + I.t('ad_order_details') + '">' + UI.icon('eye', 15) + '</button></div></td>' +
               '</tr>';
-          }).join('') : emptyRow(8)) +
+          }).join('') : emptyRow(7)) +
           '</tbody></table></div>' +
           (list.length > ordUi.shown ? '<div class="adm-load-more"><button type="button" class="btn btn-ghost btn-sm" id="o-more">' + I.t('ad_load_more') + '</button></div>' : '');
 
@@ -2996,34 +2979,13 @@
         '</div>' +
         '</div>' +
 
+        /* Run 29: the deposit/remaining verification section was removed
+           with the mandatory deposit system. The order keeps its
+           payment method + overall payment status. */
         '<div class="od-payment mt-3">' +
-        '<p class="adm-section-title">' + I.t('ad_deposit_title') + '</p>' +
-        '<div class="od-kv"><span>' + I.t('tr_deposit_amount') + '</span><b class="num">' + money(order.deposit_amount || 0) + ' \u00b7 InstaPay</b> ' + depPill(order.deposit_status) + '</div>' +
-        '<div class="od-kv"><span>' + I.t('tr_remaining_amount') + '</span><b class="num">' + money(order.remaining_amount || 0) + '</b> ' + pill(I.t(I.payKey(order.payment_status)), order.payment_status === 'paid' ? 'pill-ok' : (order.payment_status === 'partial' ? 'pill-warn' : '')) + '</div>' +
-        (order.deposit_submitted_at ? '<div class="od-kv"><span>' + I.t('ad_dep_submitted') + '</span><b>' + I.fmtDateTime(order.deposit_submitted_at) + '</b></div>' : '') +
-        (order.deposit_verified_at ? '<div class="od-kv"><span>' + I.t('ad_dep_verified') + '</span><b>' + I.fmtDateTime(order.deposit_verified_at) + (order.deposit_verified_by ? ' \u00b7 ' + esc(String(order.deposit_verified_by).slice(0, 8)) : '') + '</b></div>' : '') +
-        (order.deposit_rejection_reason ? '<div class="od-kv"><span>' + I.t('tr_rejection_reason') + '</span><b>' + esc(order.deposit_rejection_reason) + '</b></div>' : '') +
-        (order.remaining_verified_at ? '<div class="od-kv"><span>' + I.t('ad_dep_verified') + ' (' + I.t('tr_remaining_amount') + ')</span><b>' + I.fmtDateTime(order.remaining_verified_at) + '</b></div>' : '') +
-        '<div class="proof-review">' +
-        '<p class="hint mb-1">' + I.t('ad_dep_proof_hint') + '</p>' +
-        '<div class="proof-box" id="od-proof-deposit">' + I.t('ad_dep_loading') + '</div>' +
-        (order.payment_method === 'instapay' && order.deposit_status === 'verified'
-          ? '<p class="hint mt-2">' + I.t('ad_rem_proof_hint') + '</p><div class="proof-box" id="od-proof-remaining">' + (order.remaining_proof_path ? I.t('ad_dep_loading') : I.t('ad_rem_no_proof')) + '</div>' : '') +
-        '</div>' +
-        (order.deposit_status === 'awaiting_verification'
-          ? '<div class="adm-form-grid g2 mt-2" id="od-deposit-actions">' +
-            '<div class="field"><label>' + I.t('ad_dep_reject_reason') + '</label>' +
-            '<input class="input" id="od-reject-reason" placeholder="' + I.t('ad_dep_reject_ph') + '"></div>' +
-            '<div class="field"><label>&nbsp;</label><div class="flex-between">' +
-            '<button type="button" class="btn btn-primary btn-sm" id="od-dep-approve">' + I.t('ad_dep_approve') + '</button>' +
-            '<button type="button" class="btn btn-danger btn-sm" id="od-dep-reject">' + I.t('ad_dep_reject') + '</button>' +
-            '</div></div></div>' : '') +
-        (order.payment_method === 'instapay' && order.deposit_status === 'verified' && order.remaining_status === 'awaiting_verification'
-          ? '<div class="flex-between mt-2" id="od-remaining-actions">' +
-            '<button type="button" class="btn btn-primary btn-sm" id="od-rem-approve">' + I.t('ad_rem_approve') + '</button>' +
-            '<button type="button" class="btn btn-danger btn-sm" id="od-rem-reject">' + I.t('ad_rem_reject') + '</button>' +
-            '</div>' : '') +
-        '<div class="track-events"><p class="adm-section-title">' + I.t('ad_events_title') + '</p><ul id="od-events" class="track-events"><li>' + I.t('ad_dep_loading') + '</li></ul></div>' +
+        '<div class="od-kv"><span>' + I.t('tr_payment') + '</span><b>' +
+        (order.payment_method === 'cod' ? I.t('cf_cod_label') : esc(order.payment_method)) +
+        '</b> ' + pill(I.t(I.payKey(order.payment_status)), order.payment_status === 'paid' ? 'pill-ok' : '') + '</div>' +
         '</div>' +
 
         '<div class="adm-form-grid g3 mt-3">' +
@@ -3073,69 +3035,6 @@
           UI.toast(err.message || I.t('error_generic'), 'error');
         });
       });
-
-      /* ---- payment screenshot review + verification (async fills) ---- */
-      function loadProof(path, hostId) {
-        var host = q('#' + hostId, m.body);
-        if (!host) return;
-        if (state.preview) {
-          /* demo preview: the demo proof is an in-memory data URL */
-          DB.admin.getProofUrl(path).then(function (url) {
-            if (!url) { host.textContent = I.t('ad_dep_no_proof'); return; }
-            host.innerHTML = '<img src="' + url + '" alt="payment proof" style="max-width:100%;max-height:280px;object-fit:contain;border-radius:8px">';
-          }).catch(function () { host.textContent = I.t('ad_dep_no_proof'); });
-          return;
-        }
-        DB.admin.getProofUrl(path).then(function (url) {
-          if (!url) { host.textContent = I.t('ad_dep_no_proof'); return; }
-          host.innerHTML = '<a href="' + url + '" target="_blank" rel="noopener noreferrer"><img src="' + url + '" alt="payment proof" style="max-width:100%;max-height:280px;object-fit:contain;border-radius:8px"></a>';
-        }).catch(function (err) {
-          host.textContent = err.message || I.t('ad_dep_no_proof');
-        });
-      }
-      if (order.deposit_proof_path) loadProof(order.deposit_proof_path, 'od-proof-deposit');
-      var remHost = q('#od-proof-remaining', m.body);
-      if (remHost && order.remaining_proof_path) loadProof(order.remaining_proof_path, 'od-proof-remaining');
-
-      DB.admin.getOrderEvents(order.id).then(function (events) {
-        var ul = q('#od-events', m.body);
-        if (!ul) return;
-        ul.innerHTML = (events || []).map(function (ev) {
-          return '<li><b>' + esc(I.t('ev_' + ev.event_type)) + '</b> \u00b7 ' +
-            I.fmtDateTime(ev.created_at) + ' \u00b7 ' + esc(ev.actor || '') +
-            (ev.amount ? ' \u00b7 <span class="num">' + money(ev.amount) + '</span>' : '') +
-            (ev.note ? '<div class="t-sub">' + esc(ev.note) + '</div>' : '') + '</li>';
-        }).join('') || '<li>' + I.t('ad_none') + '</li>';
-      }).catch(function () {
-        var ul2 = q('#od-events', m.body);
-        if (ul2) ul2.innerHTML = '<li>' + I.t('ad_none') + '</li>';
-      });
-
-      function runVerify(kind, approve) {
-        if (state.preview) { UI.toast(I.t('ad_demo_readonly'), 'info'); return; }
-        var reasonInput = q('#od-reject-reason', m.body);
-        var reason = reasonInput ? reasonInput.value.trim() : '';
-        if (!approve && !reason) { UI.toast(I.t('ad_dep_reason_required'), 'error'); return; }
-        var call = kind === 'deposit'
-          ? DB.admin.verifyDeposit(order.id, approve, reason)
-          : DB.admin.verifyRemainingPayment(order.id, approve, approve ? null : reason);
-        call.then(function () {
-          cache.orders = null;
-          UI.toast(I.t(approve ? 'ad_dep_approved' : 'ad_dep_rejected'), 'ok');
-          m.close();
-          onDone && onDone();
-        }).catch(function (err) {
-          UI.toast(err.message || I.t('error_generic'), 'error');
-        });
-      }
-      var approveBtn = q('#od-dep-approve', m.body);
-      if (approveBtn) approveBtn.addEventListener('click', function () { runVerify('deposit', true); });
-      var rejectBtn = q('#od-dep-reject', m.body);
-      if (rejectBtn) rejectBtn.addEventListener('click', function () { runVerify('deposit', false); });
-      var remApprove = q('#od-rem-approve', m.body);
-      if (remApprove) remApprove.addEventListener('click', function () { runVerify('remaining', true); });
-      var remReject = q('#od-rem-reject', m.body);
-      if (remReject) remReject.addEventListener('click', function () { runVerify('remaining', false); });
 
       var cancelBtn = q('#od-cancel', m.body);
       if (cancelBtn) {
@@ -3442,6 +3341,21 @@
         (s.logo_url ? '<div class="mt-1" id="st-logo-preview"><img src="' + esc(s.logo_url) + '" alt="" style="max-height:52px;border:1px solid var(--line);border-radius:2px"></div>' +
         '<button type="button" class="btn btn-ghost btn-sm mt-1" id="st-logo-remove">' + I.t('ad_set_logo_remove') + '</button>' +
         '<p class="hint" id="st-logo-remove-note"></p>' : '') +
+        '</div>' +
+
+        /* Run 29: Navbar Logo (Optional) — a PNG that replaces the text
+           wordmark in the navbar (desktop + mobile drawer). Same
+           pending-state pattern as the brand logo: nothing is uploaded
+           or deleted until Save Changes succeeds; removing restores the
+           exact text name. The name fields above stay editable. */
+        '<div class="field mt-2"><label>' + I.t('ad_set_navlogo') + '</label>' +
+        '<input type="file" class="input" id="st-navbar-logo" accept="image/png,.png">' +
+        '<p class="hint">' + I.t('ad_set_navlogo_hint') + '</p>' +
+        '<div class="mt-1" id="st-navlogo-preview"' + (s.navbar_logo_url ? '' : ' hidden') + '>' +
+        '<img id="st-navlogo-img" src="' + esc(s.navbar_logo_url || '') + '" alt="" style="max-height:52px;max-width:220px;border:1px solid var(--line);border-radius:2px;object-fit:contain;background:var(--surface-2)">' +
+        '</div>' +
+        (s.navbar_logo_url ? '<button type="button" class="btn btn-ghost btn-sm mt-1" id="st-navlogo-remove">' + I.t('ad_set_navlogo_remove') + '</button>' : '') +
+        '<p class="hint" id="st-navlogo-note"></p>' +
         '</div></div>' +
 
         '<div class="adm-card"><div class="flex-between" style="gap:10px;flex-wrap:wrap"><h2 style="margin:0">' + I.t('ad_set_contact') + '</h2>' +
@@ -3736,29 +3650,67 @@
         var uploadedLogoUrl = null;
         var logoFile = q('#st-logo').files[0];
         var removeLogo = !!q('#st-logo-remove') && q('#st-logo-remove').classList.contains('on');
-        var pre;
+        /* Run 29: navbar PNG logo — upload/replace/remove through the SAME
+           DB-first flow (settings update + verify FIRST, storage cleanup
+           only after the database confirmed; failures roll the upload back
+           and keep the currently saved logo). PNG only. */
+        var oldNavLogo = (s && s.navbar_logo_url) || '';
+        var uploadedNavLogo = null;
+        var navInput = q('#st-navbar-logo');
+        var navLogoFile = navInput ? navInput.files[0] : null;
+        var navRemove = !!q('#st-navlogo-remove') && q('#st-navlogo-remove').classList.contains('on');
+        if (navLogoFile && !(navLogoFile.type === 'image/png' || /\.png$/i.test(navLogoFile.name || ''))) {
+          var navTypeErr = I.t('ad_set_navlogo_err_type');
+          btn.disabled = false;
+          btn.textContent = I.t('ad_set_save_changes');
+          settingsNote(errNote, navTypeErr);
+          UI.toast(navTypeErr, 'error');
+          return;
+        }
+        var preLogo;
         if (logoFile) {
-          pre = DB.admin.uploadImage('brand', 'logo', logoFile).then(function (url) {
+          preLogo = DB.admin.uploadImage('brand', 'logo', logoFile).then(function (url) {
             uploadedLogoUrl = url;
             return { logo_url: url };
           });
         } else if (removeLogo && oldLogoUrl) {
-          pre = Promise.resolve({ logo_url: null });
+          preLogo = Promise.resolve({ logo_url: null });
         } else {
-          pre = Promise.resolve(null);
+          preLogo = Promise.resolve(null);
         }
-        pre.then(function (extra) {
-          var payload = Object.assign({}, submitted, extra || {});
+        var preNav;
+        if (navLogoFile) {
+          preNav = DB.admin.uploadImage('brand', 'navbar-logo', navLogoFile).then(function (url) {
+            uploadedNavLogo = url;
+            return { navbar_logo_url: url };
+          });
+        } else if (navRemove && oldNavLogo) {
+          preNav = Promise.resolve({ navbar_logo_url: null });
+        } else {
+          preNav = Promise.resolve(null);
+        }
+        Promise.all([preLogo, preNav]).then(function (list) {
+          var extra = Object.assign({}, list[0] || {}, list[1] || {});
+          var payload = Object.assign({}, submitted, extra);
+          var verifyExtra = Object.assign({}, submitted);
+          var keys = BRAND_KEYS.slice();
+          if (extra.logo_url !== undefined) { verifyExtra.logo_url = extra.logo_url; keys.push('logo_url'); }
+          if (extra.navbar_logo_url !== undefined) { verifyExtra.navbar_logo_url = extra.navbar_logo_url; keys.push('navbar_logo_url'); }
           return updateWithColumnFallback('site_settings', payload).then(function (r) {
-            return verifySection('site_settings', Object.assign({}, submitted, { logo_url: extra ? extra.logo_url : undefined }), BRAND_KEYS.concat(extra && extra.logo_url !== undefined ? ['logo_url'] : []));
+            return verifySection('site_settings', verifyExtra, keys);
           });
         }).then(function () {
           if (uploadedLogoUrl && oldLogoUrl && oldLogoUrl !== uploadedLogoUrl) DB.admin.removeIfUnreferenced(oldLogoUrl);
           if (removeLogo && oldLogoUrl && !logoFile) DB.admin.removeIfUnreferenced(oldLogoUrl);
-          var logoChanged = !!(uploadedLogoUrl || (removeLogo && oldLogoUrl));
+          if (uploadedNavLogo && oldNavLogo && oldNavLogo !== uploadedNavLogo) DB.admin.removeIfUnreferenced(oldNavLogo);
+          if (navRemove && oldNavLogo && !navLogoFile) DB.admin.removeIfUnreferenced(oldNavLogo);
+          var logoChanged = !!(uploadedLogoUrl || (removeLogo && oldLogoUrl) || uploadedNavLogo || (navRemove && oldNavLogo));
           saveSuccess(host, logoChanged ? null : ['brand-en','brand-ar','tag-en','tag-ar','logo-file']);
         }).catch(function (err) {
-          if (uploadedLogoUrl) DB.admin.rollbackUploads([uploadedLogoUrl]);
+          var rollbacks = [];
+          if (uploadedLogoUrl) rollbacks.push(uploadedLogoUrl);
+          if (uploadedNavLogo) rollbacks.push(uploadedNavLogo);
+          if (rollbacks.length) DB.admin.rollbackUploads(rollbacks);
           saveFail(btn, err, errNote);
         });
       });
@@ -3776,8 +3728,8 @@
         /* text-wordmark preview that replaces the image while removal is
            pending (uses the LIVE brand-name field values) */
         function wordmarkPreview() {
-          var name = (I.lang === 'ar' ? (val(f('brand-ar')) || val(f('brand-en')) || 'توت ستور')
-                                       : (val(f('brand-en')) || val(f('brand-ar')) || 'TUT Store'));
+          var name = (I.lang === 'ar' ? (val(f('brand-ar')) || val(f('brand-en')) || 'خَيَال')
+                                       : (val(f('brand-en')) || val(f('brand-ar')) || 'Khayal'));
           var words = String(name).trim().split(/\s+/);
           var main = esc(words.shift() || '');
           var sub = esc(words.join(' '));
@@ -3821,6 +3773,67 @@
         var fi = q('#st-logo');
         if (fi) fi.addEventListener('change', function () {
           if (fi.files && fi.files[0] && rm.classList.contains('on')) cancelPending();
+        });
+      })();
+
+      /* ---------- Run 29: Navbar Logo (PNG) — preview/pending removal ----------
+         Mirrors the brand-logo pattern: choosing a file shows a LIVE
+         preview BEFORE saving (the saved logo is untouched until Save
+         succeeds); "Remove" only arms a pending state (confirm dialog,
+         cancellable); the save flow uploads / clears navbar_logo_url
+         DB-first and cleans the previous Storage file afterwards via the
+         refcounted removeIfUnreferenced. */
+      (function () {
+        var rm = q('#st-navlogo-remove'), note = q('#st-navlogo-note'),
+            prev = q('#st-navlogo-preview'), img = q('#st-navlogo-img'), input = q('#st-navbar-logo');
+        if (!note || !input) return;
+        function armPending() {
+          if (!rm) return;
+          rm.classList.add('on');
+          if (prev) prev.style.display = 'none';
+          note.innerHTML = '<span style="color:var(--danger)">' + I.t('ad_set_navlogo_pending') + '</span> ' +
+            '<a href="#" id="st-navlogo-cancel" style="color:var(--ink-2)">' + I.t('ad_set_navlogo_cancel') + '</a>';
+          var c = q('#st-navlogo-cancel');
+          if (c) c.addEventListener('click', function (e) {
+            e.preventDefault();
+            cancelPending();
+          });
+        }
+        function cancelPending() {
+          if (rm) rm.classList.remove('on');
+          if (prev) prev.style.display = '';
+          note.textContent = '';
+        }
+        if (rm) rm.addEventListener('click', function () {
+          if (state.preview) { UI.toast(I.t('ad_demo_readonly'), 'info'); return; }
+          if (rm.classList.contains('on')) return; /* already pending */
+          UI.confirm({
+            title: I.t('ad_set_navlogo_remove_title'),
+            text: I.t('ad_set_navlogo_remove_msg'),
+            okLabel: I.t('ad_set_navlogo_remove'),
+            danger: true
+          }).then(function (ok) {
+            if (ok) armPending();
+          });
+        });
+        input.addEventListener('change', function () {
+          var file = input.files && input.files[0];
+          if (!file) return;
+          /* PNG only — mirrors the save-flow guard so the merchant sees
+             the problem immediately, not at save time */
+          if (!(file.type === 'image/png' || /\.png$/i.test(file.name || ''))) {
+            note.innerHTML = '<span style="color:var(--danger)">' + I.t('ad_set_navlogo_err_type') + '</span>';
+            input.value = '';
+            return;
+          }
+          if (rm && rm.classList.contains('on')) cancelPending();
+          var reader = new FileReader();
+          reader.onload = function () {
+            if (img) img.src = String(reader.result || '');
+            if (prev) prev.hidden = false;
+            note.textContent = I.t('ad_set_navlogo_preview_note');
+          };
+          reader.readAsDataURL(file);
         });
       })();
 

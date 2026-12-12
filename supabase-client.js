@@ -825,16 +825,7 @@
       var num = 'BB-' + ('' + d.getFullYear()).slice(2) +
         String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') +
         '-' + String(Math.floor(1000 + Math.random() * 9000));
-      /* Mandatory 50% deposit — same rule as the database function:
-         computed here from the final total, never taken from the
-         browser; the proof path is required (checkout blocks submission
-         without one). */
-      var proof = String((payload.payment && payload.payment.proof_path) || '').trim();
-      if (!proof) {
-        return Promise.reject(new Error('A payment screenshot is required: pay the 50% deposit via InstaPay and upload the transfer screenshot.'));
-      }
       var total = Math.round((subtotal + shipping) * 100) / 100;
-      var deposit = Math.round(total / 2 * 100) / 100;
       var order = {
         id: 'demo-' + genUuid(),
         order_number: num,
@@ -843,18 +834,6 @@
         payment_method: method,
         payment_status: 'unpaid',
         payment_reference: method === 'cod' ? null : ('SIM-' + genUuid()),
-        deposit_required: true,
-        deposit_amount: deposit,
-        deposit_method: 'instapay',
-        deposit_status: 'awaiting_verification',
-        deposit_proof_path: proof,
-        deposit_submitted_at: new Date().toISOString(),
-        deposit_verified_at: null,
-        deposit_rejection_reason: '',
-        remaining_amount: Math.round((total - deposit) * 100) / 100,
-        remaining_status: 'outstanding',
-        remaining_proof_path: '',
-        remaining_rejection_reason: '',
         full_name: String(cust.full_name || '').trim(),
         phone: phone,
         email: String(cust.email || '').trim(),
@@ -893,10 +872,6 @@
          consumes it; the browser-supplied code is only a lookup key —
          the discount itself is recomputed server-side. */
       coupon_code: String((payload.coupon_code || '')).trim() || undefined,
-      /* Mandatory InstaPay deposit screenshot path (private bucket).
-         The server verifies the object exists and computes the deposit
-         amount itself — the browser never sends amounts. */
-      payment: { proof_path: String((payload.payment && payload.payment.proof_path) || '') },
       /* Run 13: the visitor's server-issued wheel identity uuid, so a
          qualifying order can grant the order-based free spin. The uuid
          alone cannot mint identities — the HMAC secret stays on the
@@ -976,14 +951,6 @@
       order_number: o.order_number,
       status: o.status,
       payment_method: o.payment_method,
-      deposit_required: o.deposit_required !== false,
-      deposit_amount: o.deposit_amount,
-      deposit_method: o.deposit_method,
-      deposit_status: o.deposit_status,
-      deposit_rejection_reason: o.deposit_rejection_reason || '',
-      remaining_amount: o.remaining_amount,
-      remaining_status: o.remaining_status,
-      remaining_rejection_reason: o.remaining_rejection_reason || '',
       payment_status: o.payment_status,
       full_name: o.full_name,
       phone: o.phone,
@@ -1026,74 +993,7 @@
      Admin helpers (all writes pass through Supabase RLS policies;
      only accounts present in admin_users may modify data).
   ---------------------------------------------------------------- */
-  /* ----------------------------------------------------------------
-     Mandatory 50% deposit — customer-side helpers.
-     uploadPaymentProof: uploads the InstaPay screenshot to the PRIVATE
-     payment-proofs bucket (orders/<uuid>.<ext>) and returns only the
-     storage path — the image itself is never publicly reachable and
-     never stored in the database. Demo mode keeps the data URL in
-     memory so the whole flow is testable without a server.
-  ---------------------------------------------------------------- */
-  var PROOF_BUCKET = 'payment-proofs';
-  function uploadPaymentProof(file) {
-    if (MODE === 'demo') {
-      return new Promise(function (resolve, reject) {
-        var reader = new FileReader();
-        reader.onload = function () {
-          var id = 'demo-proof-' + genUuid();
-          DEMO.proofs = DEMO.proofs || {};
-          DEMO.proofs[id] = String(reader.result || '');
-          resolve({ path: id });
-        };
-        reader.onerror = function () { reject(new Error('The screenshot could not be read.')); };
-        reader.readAsDataURL(file);
-      });
-    }
-    /* Run 18: payment proofs are converted to high-quality WebP (lossy 0.95,
-       2000px cap) for legibility + storage savings. The bucket stays PRIVATE;
-       animated GIFs are rejected with a clear message; conversion failure
-       aborts the upload. */
-    var ext = String(file.name || '').split('.').pop().toLowerCase();
-    if (['jpg', 'jpeg', 'png', 'webp'].indexOf(ext) === -1) ext = 'jpg';
-    var convertProof = (window.BB_WEBP && window.BB_WEBP.convert)
-      ? window.BB_WEBP.convert(file, window.BB_WEBP.options('proof'))
-      : Promise.resolve(null);
-    return convertProof.then(function (out) {
-      var payload = file, ctype = file.type || 'image/jpeg';
-      if (out && !out.passthrough) { payload = out.blob; ctype = 'image/webp'; ext = 'webp'; }
-      var path = 'orders/' + genUuid() + '.' + ext;
-      return client.storage.from(PROOF_BUCKET).upload(path, payload, {
-        contentType: ctype,
-        cacheControl: '3600',
-        upsert: false
-      }).then(function (res) {
-        if (res.error) throw res.error;
-        return { path: path };
-      });
-    });
-  }
-  function submitDepositProof(orderNumber, phone, proofPath) {
-    return client.rpc('submit_deposit_proof', {
-      p_order_number: String(orderNumber || '').trim().toUpperCase(),
-      p_phone: normalizePhone(phone),
-      p_proof_path: String(proofPath || '')
-    }).then(function (res) {
-      if (res.error) throw res.error;
-      return res.data;
-    });
-  }
-  function submitRemainingProof(orderNumber, phone, proofPath) {
-    return client.rpc('submit_remaining_proof', {
-      p_order_number: String(orderNumber || '').trim().toUpperCase(),
-      p_phone: normalizePhone(phone),
-      p_proof_path: String(proofPath || '')
-    }).then(function (res) {
-      if (res.error) throw res.error;
-      return res.data;
-    });
-  }
-
-  var adminApi = {
+    var adminApi = {
     signIn: function (email, password) {
       if (MODE === 'demo') return Promise.reject(new Error('demo'));
       return client.auth.signInWithPassword({ email: email, password: password });
@@ -1176,6 +1076,9 @@
       { table: 'categories', column: 'image_url' },
       { table: 'banners', column: 'image_url' },
       { table: 'site_settings', column: 'logo_url' },
+      /* Run 29: navbar PNG logo — same refcount protection as the
+         brand logo: a still-referenced file is never deleted. */
+      { table: 'site_settings', column: 'navbar_logo_url' },
       /* Run 12: entry-popup images (homepage_settings) — kept in sync
          with the storage-cleanup Edge Function's IMAGE_REF_TABLES. */
       { table: 'homepage_settings', column: 'popup_image_url' }
@@ -1349,46 +1252,6 @@
     setOrderStatus: function (orderId, status) {
       return client.rpc('admin_set_order_status', { p_order_id: orderId, p_status: status });
     },
-    /* -------- mandatory 50% deposit verification (admin-only; the
-       server re-checks is_admin() so a crafted request cannot approve) */
-    verifyDeposit: function (orderId, approve, reason) {
-      return client.rpc('verify_order_deposit', {
-        p_order_id: orderId, p_approve: !!approve, p_reason: reason || null
-      }).then(function (res) {
-        if (res.error) throw res.error;
-        return res.data;
-      });
-    },
-    verifyRemainingPayment: function (orderId, approve, reason) {
-      return client.rpc('verify_remaining_payment', {
-        p_order_id: orderId, p_approve: !!approve, p_reason: reason || null
-      }).then(function (res) {
-        if (res.error) throw res.error;
-        return res.data;
-      });
-    },
-    /* Secure screenshot preview: a short-lived SIGNED URL from the
-       private bucket — never a public URL, never the raw object. */
-    getProofUrl: function (path) {
-      if (!path) return Promise.resolve(null);
-      if (path.indexOf('demo-proof-') === 0) {
-        return Promise.resolve((DEMO.proofs && DEMO.proofs[path]) || null);
-      }
-      return client.storage.from(PROOF_BUCKET).createSignedUrl(path, 300)
-        .then(function (res) {
-          if (res.error) throw res.error;
-          return res.data && res.data.signedUrl ? res.data.signedUrl : null;
-        });
-    },
-    getOrderEvents: function (orderId) {
-      return client.from('order_payment_events')
-        .select('*').eq('order_id', orderId)
-        .order('created_at', { ascending: true })
-        .then(function (res) {
-          if (res.error) throw res.error;
-          return res.data || [];
-        });
-    },
     adjustStock: function (productId, change, notes, shadeId) {
       var args = { p_product_id: productId, p_change: change, p_notes: notes || null };
       if (shadeId) args.p_shade_id = shadeId;
@@ -1505,7 +1368,7 @@
       : Promise.resolve();
     return proceed.then(function () {
       function diag(status) {
-        if (status === 404) return 'The wheel-spin Edge Function is not deployed on the server yet (HTTP 404). Deploy it from the Supabase CLI or dashboard (see SUPABASE-SQL-EXECUTION-GUIDE.md), then retry.';
+        if (status === 404) return 'The wheel-spin Edge Function is not deployed on the server yet (HTTP 404). Deploy it from the Supabase CLI or dashboard (see NO PUBLISH - SUPABASE SQL EXECUTION GUIDE.md), then retry.';
         if (status === 401 || status === 403) return 'The wheel service rejected the authorization (HTTP ' + status + '). Verify the site is configured with the correct Supabase project URL and anon key, and that the function is deployed with JWT verification allowed for anonymous spins.';
         if (status === 502 || status === 503) return 'The wheel-spin service is temporarily unavailable (HTTP ' + status + '). Please try again shortly.';
         return null;
@@ -1538,7 +1401,7 @@
         }).catch(function (netErr) {
           /* fetch-level failure: offline, DNS, blocked CORS or an
              undeployed function — surfaced honestly, never faked. */
-          var e = new Error('Could not reach the wheel service (network or CORS failure). The wheel-spin Edge Function is usually not deployed yet — deploy it (see SUPABASE-SQL-EXECUTION-GUIDE.md), then open wheel-diagnostics.html for a stage-by-stage check.');
+          var e = new Error('Could not reach the wheel service (network or CORS failure). The wheel-spin Edge Function is usually not deployed yet — deploy it (see NO PUBLISH - SUPABASE SQL EXECUTION GUIDE.md), then open NO PUBLISH - Wheel Diagnostics.html for a stage-by-stage check.');
           e.status = 0;
           e.kind = 'network';
           e.diagnostic = String((netErr && netErr.message) || netErr || 'network error');
@@ -1605,9 +1468,6 @@
     get ready() { return !!client; },
     getClient: function () { return client; },
     getSettings: getSettings,
-    uploadPaymentProof: uploadPaymentProof,
-    submitDepositProof: submitDepositProof,
-    submitRemainingProof: submitRemainingProof,
     getHomepage: getHomepage,
     getThemeConfig: getThemeConfig,
     saveThemeConfig: saveThemeConfig,

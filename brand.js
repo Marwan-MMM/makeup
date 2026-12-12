@@ -55,7 +55,7 @@
       /* uploaded logo; cache-busted so a changed logo is never stale */
       href = logo + (logo.indexOf('?') > -1 ? '&' : '?') + 'v=bb19';
     } else {
-      var name = brandName(s, l) || 'TUT Store';
+      var name = brandName(s, l) || 'Khayal';
       var ch = Array.from(String(name).trim())[0] || 'B';
       href = 'data:image/svg+xml,' +
         "%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E" +
@@ -81,7 +81,7 @@
     if (el.getAttribute('content') !== content) el.setAttribute('content', content);
   }
   function applyShareMeta(s, l) {
-    var name = brandName(s, l) || 'TUT Store';
+    var name = brandName(s, l) || 'Khayal';
     var t = String(document.title || '');
     var m = t.split(/\s*[|\u2014]\s*/);
     var page = m.length > 1 ? m.slice(0, -1).join(' | ') : '';
