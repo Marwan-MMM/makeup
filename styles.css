@@ -32,15 +32,14 @@
   --radius-lg: 4px;
   --shadow-1: 0 1px 2px rgba(44, 40, 35, .05), 0 2px 8px rgba(44, 40, 35, .05);
   --shadow-2: 0 10px 34px rgba(44, 40, 35, .13);
-  /* Run 34: 64px on MOBILE (<600px) — rebalanced from Run 33's 70px,
-     which existed only to house the oversized 48-56px logo. 64px is
-     the standard compact mobile bar and keeps the design close to the
-     original 62px. Larger screens UNCHANGED (the >=960px rule still
-     sets 72px; tablets 600-959px use this 64px bar, which suits their
-     36px logo at a 0.55 ratio).
-     The two --header-h consumers outside the header are >=900px sticky
-     offsets, unaffected on phones. */
-  --header-h: 64px;
+  /* Run 33: 70px (was 62px) on MOBILE ONLY (<600px) — the small phone
+     bar was one of the reasons the navbar logo rendered at just 65% of
+     the bar and looked tiny; the larger mobile logo needs the room.
+     Desktop/tablet are UNCHANGED (the >=600px rule further below still
+     sets 72px, the accepted desktop metric). The two --header-h
+     consumers outside the header are >=900px sticky offsets,
+     unaffected on phones. */
+  --header-h: 70px;
   --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-display: 'Playfair Display', Georgia, serif;
 }
@@ -404,43 +403,33 @@ select.input {
       Any failure keeps the original URL. No logo → the text wordmark
       renders as before. Vertical centering comes from .header-grid's
       align-items:center; RTL is unaffected (images are direction-neutral). */
-/* Run 34 BALANCED logo sizing — replaces the Run 33 values everywhere.
-   Measured state after Run 33 (user report: "too large on desktop and
-   mobile"): the trim pipeline makes the ARTWORK fill the box, so the
-   logo occupied 75% of the 72px desktop bar (54px) and 69-80% of the
-   70px phone bar (48-56px) — a solid block mark at that proportion
-   dominates the navbar next to 13.5px nav links. Professional
-   proportion for a block/square-ish mark is ~50-65% of the bar height.
-   New coherent system (one design language, per-band tuning; the clamp
-   bands share floors/caps so no device gets an outlier size):
-   - Desktop/tablet (>=600px): clamp(36px, 3.2vw, 42px)
-     -> 36px at 600-1024 (on the 64px bar below 960px, 72px above),
-     ~41px at 1280, 42px at 1366-1920 on the 72px bar (ratio 0.50-0.58);
-   - Phones (<600px): clamp(40px, 11vw, 44px) on the 64px bar
-     -> 40px at 320, 41 at 375, 43 at 390, 44 at 430
-     (ratio 0.63-0.69 — slightly higher than desktop on purpose: the
-     phone bar is short and the logo is the primary brand surface);
-   - Drawer: clamp(36px, 9vw, 40px).
-   vs Run 33 this is -17…-21% (phone), -22…-33% (desktop), -18…-23%
-   (drawer). The trimmed display copy (128px, main.js) still guarantees
-   the VISIBLE artwork — not the PNG's transparent margins — fills the
-   box, so 36-44px of box is 36-44px of logo: sharp at 2-3x DPR and
-   1.5-2x the visible size of the original broken state. Aspect ratio,
-   object-fit:contain, vertical centering (.header-grid
-   align-items:center), the wordmark fallback and EN/AR handling are
-   unchanged. */
+/* Run 33 MOBILE logo sizing — the base rule below is the PHONE rule
+   (<600px; the >=600px media query overrides it for tablet/desktop).
+   Measured reason the logo still looked small on phones (Run 31 state):
+   5vw evaluates to 16-21px at 320-430px, so the clamp FLOOR (40px in a
+   62px bar, ratio 0.65) governed at EVERY phone width — 26% smaller
+   than the accepted desktop 54px/72px (0.75). Fix, mobile only:
+   - floor 40px -> 48px, cap 46px -> 56px (13vw = 42-56px at 320-430px,
+     so the responsive term actually acts on phones now);
+   - the phone bar grows 62px -> 70px (--header-h above) so the logo
+     sits at a 0.69-0.80 bar ratio, at or above the desktop proportion;
+   - drawer floor 34px -> 44px (drawer cap 52px);
+   - the trimmed display copy target grows 112px -> 128px in main.js so
+     the artwork stays crisp on 3x-DPR phone screens.
+   Desktop/tablet (>=600px: clamp(44px, 5vw, 54px) on the 72px bar) are
+   untouched — the accepted desktop appearance is preserved exactly. */
 .navbar-logo-img {
   display: block;
-  height: clamp(40px, 11vw, 44px);
+  height: clamp(48px, 13vw, 56px);
   width: auto;
   max-width: min(56vw, 260px);
   object-fit: contain;
   border-radius: 2px;
 }
 @media (min-width: 600px) {
-  .navbar-logo-img { height: clamp(36px, 3.2vw, 42px); }
+  .navbar-logo-img { height: clamp(44px, 5vw, 54px); }
 }
-.mobile-drawer .navbar-logo-img { height: clamp(36px, 9vw, 40px); max-width: 62vw; }
+.mobile-drawer .navbar-logo-img { height: clamp(44px, 11vw, 52px); max-width: 62vw; }
 /* Run 33: ultra-narrow phones (<=374px) — the larger logo needs ~10px
    more row width, and the 320px header was ALREADY 13px over the
    viewport before this run (fixed 40px grid side padding + 14px gaps +
