@@ -442,7 +442,7 @@ select.input {
   display: block;
   height: clamp(32px, 9vw, 36px);
   width: auto;
-  max-width: min(22vw, 260px);
+  max-width: min(25vw, 260px);
   object-fit: contain;
   border-radius: 2px;
 }
