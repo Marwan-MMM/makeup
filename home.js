@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — home.js
+   Khayal — home.js
    Homepage: category shortcuts, promo banners, flash sales
    (with countdown), featured and bestseller rows.
    ============================================================ */

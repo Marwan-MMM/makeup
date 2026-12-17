@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — contact.js
+   Khayal — contact.js
    Contact page driven by admin-editable site settings.
    WhatsApp opens a chat with a pre-filled message. Channels
    that are not configured are shown as disabled cards with an

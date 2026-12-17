@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — product.js
+   Khayal — product.js
    Product details: gallery, prices with discount display,
    stock-aware quantity selector, add to cart / wishlist,
    related products, and colour shades.

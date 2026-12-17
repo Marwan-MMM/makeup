@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — Run 19: brand.js
+   Khayal — Run 19: brand.js
    Centralized dynamic brand identity for EVERY storefront page:
      * browser tab title  -> "<Page> | <configured business name>"
        (Arabic brand name when the UI language is Arabic)
@@ -52,8 +52,12 @@
     var logo = s && s.logo_url ? String(s.logo_url) : '';
     var href;
     if (logo) {
-      /* uploaded logo; cache-busted so a changed logo is never stale */
-      href = logo + (logo.indexOf('?') > -1 ? '&' : '?') + 'v=bb19';
+      /* uploaded logo; cache-busted so a changed logo is never stale.
+         Run 37: cache-busting only applies to http(s) URLs — appending
+         "?v=…" to a data: URI corrupts it. Data-URI logos render as-is. */
+      href = logo.indexOf('data:') === 0
+        ? logo
+        : logo + (logo.indexOf('?') > -1 ? '&' : '?') + 'v=bb19';
     } else {
       var name = brandName(s, l) || 'Khayal';
       var ch = Array.from(String(name).trim())[0] || 'B';

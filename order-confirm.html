@@ -18,9 +18,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script>/* Run 16: anti-FOUC theme bootstrap — applies the cached published
-     theme BEFORE stylesheets load (no flash of the default theme). */
-  try{var _t=JSON.parse(sessionStorage.getItem("bb_theme_active")||"null");
+  <script>/* Run 16/37: anti-FOUC theme bootstrap — applies the cached published
+     theme BEFORE stylesheets load (no flash of the default theme).
+     Run 37: falls back to the localStorage mirror when sessionStorage is
+     empty (new tab / new session) — the session-only cache was the root
+     cause of the default-theme flash; mirror is kept fresh by theme.js. */
+  try{var _t=null;
+  try{_t=JSON.parse(sessionStorage.getItem("bb_theme_active")||"null");}catch(_e1){}
+  if(!_t){try{_t=JSON.parse(localStorage.getItem("bb_theme_active")||"null");}catch(_e2){}}
   if(_t){var _s=document.documentElement.style;for(var _k in _t){if(_t[_k])_s.setProperty("--t-"+_k,_t[_k]);}}
   window.__BB_THEME_BOOTSTRAP_DONE__=true;}catch(_e){}</script>
   <link rel="stylesheet" href="styles.css">
@@ -40,9 +45,26 @@
           <div class="kv"><span data-i18n="cf_date"></span><b id="cf-date"></b></div>
           <div class="kv"><span data-i18n="cf_payment"></span><b id="cf-payment"></b></div>
           <div class="kv"><span data-i18n="cf_total"></span><b id="cf-total"></b></div>
+          <!-- Run 37: shown only for COD orders created while the optional
+               30% deposit feature is enabled (real server-side amounts
+               from the order payload — historical orders unaffected). -->
+          <div class="kv" id="cf-deposit-row" hidden><span data-i18n="cf_deposit_label"></span><b id="cf-deposit"></b></div>
+          <div class="kv" id="cf-remaining-row" hidden><span data-i18n="cf_remaining_label"></span><b id="cf-remaining"></b></div>
         </div>
 
         <p class="muted small mt-2" data-i18n="cf_note_code"></p>
+
+        <!-- Run 37: WhatsApp order sharing. The message is generated
+             dynamically from the REAL order data (server payload) and
+             opens via the configured store WhatsApp number (wa.me).
+             A click-to-chat link can prefill text but CANNOT attach
+             images — the hint says the customer attaches any payment
+             screenshot manually after WhatsApp opens. Placing the order
+             never depends on this button. -->
+        <div class="confirm-wa" id="confirm-wa" hidden>
+          <button type="button" class="btn btn-outline b-wa" id="cf-wa-btn"></button>
+          <p class="muted small" id="cf-wa-hint"></p>
+        </div>
 
         <div class="demo-note" id="cf-demo-note" hidden>
           <span id="cf-demo-icon"></span>

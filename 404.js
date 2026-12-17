@@ -1,4 +1,4 @@
-/* Blush Beauty — 404.js (page-not-found copy, localized) */
+/* Khayal — 404.js (page-not-found copy, localized) */
 (function () {
   'use strict';
   var UI = window.UI, I = window.I18N;

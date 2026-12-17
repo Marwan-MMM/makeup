@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — wishlist.js
+   Khayal — wishlist.js
    Guest wishlist page (localStorage). Saved products can be
    moved to the cart. Works without customer registration.
    ============================================================ */

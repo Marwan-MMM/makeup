@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — Run 18: centralized automatic WebP conversion
+   Khayal — Run 18: centralized automatic WebP conversion
    ------------------------------------------------------------
    ONE utility used by EVERY image uploader in the project (all
    admin uploads go through DB.admin.uploadImage, customer payment

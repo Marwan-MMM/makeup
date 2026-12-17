@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — cart.js
+   Khayal — cart.js
    Guest cart (localStorage), refreshed against live product and
    shade data: prices come from the database, quantities are
    capped at the selected shade's available stock (or the product

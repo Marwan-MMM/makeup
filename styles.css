@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — styles.css
+   Khayal — styles.css
    Editorial beauty-brand design system.
    Ivory / blush / champagne palette, warm charcoal text.
    Fonts: DM Sans (UI + body), Playfair Display (EN display),
@@ -428,10 +428,19 @@ select.input {
    artwork aspect exactly; vertical centering comes from
    .header-grid's align-items:center; the wordmark fallback and EN/AR
    handling are unchanged. Sharpness: the 128px trimmed display copy
-   (Run 33) is ~3x the box at 1x DPR. */
+   (Run 33) is ~3x the box at 1x DPR.
+   Run 37 — mobile band reduced ONLY (customer report: the phone logo
+   reads too large). clamp(44px, 12vw, 48px) -> clamp(32px, 9vw, 36px):
+   32px @320, 32.4 @360, 33.75 @375, 35.1 @390, 36px @430 (ratio 0.46-0.51
+   of the 70px bar) — now BELOW the desktop ratio (0.52-0.58), balanced
+   and professional on every tested width (320/360/375/390/430) while
+   staying clear and readable. Desktop/tablet bands and the drawer are
+   UNCHANGED. Aspect ratio, object-fit, centering and sharpness are
+   untouched: only the phone box height moved. The Run 33 ultra-narrow
+   grid trim (<=374px) stays — it only adds slack. */
 .navbar-logo-img {
   display: block;
-  height: clamp(44px, 12vw, 48px);
+  height: clamp(32px, 9vw, 36px);
   width: auto;
   max-width: min(56vw, 260px);
   object-fit: contain;
@@ -1472,6 +1481,28 @@ select.input {
   color: var(--ink-2);
   background: var(--bg);
 }
+/* Run 36: InstaPay (optional fifth method) — option icon + instructions
+   panel. Follows the existing payment-method card design tokens. */
+.pay-ico { display: inline-block; vertical-align: -3px; margin-inline-end: 7px; border-radius: 5px; }
+.ip-panel {
+  margin-top: 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  background: var(--t-pay-option-bg, var(--surface));
+}
+.ip-panel h3 { margin: 0 0 6px; font-size: 15px; }
+.ip-row {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.ip-row:last-of-type { border-bottom: 0; }
+.ip-k { color: var(--ink-2); font-size: 13px; min-width: 92px; }
+.ip-v { font-weight: 600; font-size: 14px; word-break: break-word; }
+.ip-copy { margin-inline-start: auto; white-space: nowrap; }
+.ip-instr { margin-top: 8px; font-size: 13.5px; line-height: 1.6; white-space: pre-line; }
+.ip-note { margin: 8px 0 0; font-size: 12.5px; font-weight: 600; color: var(--pink-hot); }
 .sim-notice {
   display: flex;
   gap: 10px;
@@ -1528,6 +1559,15 @@ select.input {
   text-align: start;
 }
 .confirm-actions { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 26px; }
+
+/* Run 37: WhatsApp order sharing on the confirmation page. Centered
+   outline button + hint; the hint caps its width for readability and
+   inherits the page's centered alignment. No layout impact when the
+   block is hidden (feature unavailable / no order snapshot). */
+.confirm-wa { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 20px; }
+.confirm-wa[hidden] { display: none; }
+.confirm-wa .b-wa { justify-content: center; min-width: min(300px, 100%); }
+.confirm-wa p { max-width: 460px; margin: 0; }
 
 /* ---------------- Tracking ---------------- */
 .track-form-card {
@@ -1933,92 +1973,21 @@ select.input {
 .shade-stock-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
 .shade-stock-list .pill { font-size: 10.5px; }
 
-/* ---------------- Mandatory InstaPay deposit (checkout) ----------------
-   Pink-tinted block: instructions, the exact payment link button and
-   the mandatory screenshot uploader with live preview. */
-.co-deposit-instructions {
-  font-size: 13.5px;
-  line-height: 1.6;
-  color: var(--ink-2);
-  background: var(--pink-wash);
-  border: 1px solid var(--champagne);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  margin-bottom: 12px;
-}
-#deposit-block h2 { color: var(--t-deposit-heading, var(--pink-deep)); }
-.co-deposit-amounts {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--pink-deep);
-  margin-top: 8px;
-}
-.summary-rows .row.deposit b { color: var(--pink-hot); }
-.proof-upload { margin-top: 14px; }
-.proof-upload-title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  margin-bottom: 8px;
-}
-.proof-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.proof-preview { display: flex; align-items: center; gap: 12px; }
-.proof-preview img {
-  width: 92px;
-  height: 92px;
-  object-fit: cover;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  max-width: 100%;
-}
-.proof-actions { display: flex; flex-direction: column; gap: 6px; }
-.proof-error {
-  margin-top: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--danger);
-}
-/* InstaPay remaining-balance note inside the payment block */
-#instapay-flow-note { color: var(--pink-deep); }
+/* Run 36: the mandatory-deposit checkout styles (co-deposit-*,
+   #deposit-block, .row.deposit) were removed with the dead UI —
+   Run 29 had already removed the markup and logic. */
+/* Run 36: proof-upload / proof-preview / #instapay-flow-note styles
+   removed — the mandatory-screenshot UI they styled no longer exists. */
 
-/* ---------------- Payment status pills (tracking / admin) ---------------- */
-.pay-pill {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: .02em;
-}
-.pay-pill-await { background: var(--t-pill-await-bg, #FFF3CD); color: var(--t-pill-await-text, #8A6D1A); }
-.pay-pill-verified { background: var(--t-pill-verified-bg, #E4F5E9); color: var(--t-pill-verified-text, #1E7A3C); }
-.pay-pill-rejected { background: var(--t-pill-rejected-bg, #FDE8E8); color: var(--t-pill-rejected-text, #B3261E); }
-.pay-pill-partial { background: var(--t-pill-partial-bg, var(--pink-wash)); color: var(--t-pill-partial-text, var(--pink-deep)); }
-.pay-pill-outstanding { background: var(--t-pill-outstanding-bg, var(--blush-wash, #F4EDE4)); color: var(--t-pill-outstanding-text, var(--ink-2)); }
-.pay-pill-paid { background: var(--t-pill-verified-bg2, #E4F5E9); color: var(--t-pill-verified-text2, #1E7A3C); }
+/* Run 36: the deposit-era .pay-pill-* classes were removed —
+   Admin/tracking use the shared .pill-* classes (see payPill in admin.js). */
 .track-events { margin-top: 12px; font-size: 12.5px; color: var(--ink-2); }
 .track-events li { margin-bottom: 6px; }
-@media (max-width: 640px) {
-  .proof-preview { flex-wrap: wrap; }
-}
 
-/* Admin order modal: deposit verification section */
+/* Order detail: payment method + status line (used by Admin → Orders) */
 .od-payment {
   border-top: 1px solid var(--line);
   padding-top: 12px;
-}
-.proof-box {
-  min-height: 60px;
-  border: 1px dashed var(--t-proof-box-border, var(--line-strong));
-  border-radius: var(--radius);
-  padding: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 12.5px;
-  color: var(--ink-2);
 }
 #od-events { padding-inline-start: 18px; }
 
@@ -2472,35 +2441,10 @@ input[type="radio"] { accent-color: var(--t-radio-accent, var(--ink)); }
 .b-retry:focus-visible { outline-color: var(--t-btn-retry-focus, var(--t-btn-outline-focus, #2C2823)); }
 .b-retry[disabled], .b-retry.is-disabled { background: var(--t-btn-retry-dis-bg, var(--t-btn-outline-dis-bg, transparent)); color: var(--t-btn-retry-dis-text, var(--t-btn-outline-dis-text, #2C2823)); border-color: var(--t-btn-retry-dis-border, var(--t-btn-outline-dis-border, #2C2823)); }
 
-.b-proof-pick { background: var(--t-btn-proof-pick-bg, var(--t-btn-ghost-bg, transparent)); color: var(--t-btn-proof-pick-text, var(--t-btn-ghost-text, #675F56)); border-color: var(--t-btn-proof-pick-border, var(--t-btn-ghost-border, #D8CFC2)); }
-.b-proof-pick:hover:not([disabled]) { background: var(--t-btn-proof-pick-hover-bg, var(--t-btn-ghost-hover-bg, transparent)); color: var(--t-btn-proof-pick-hover-text, var(--t-btn-ghost-hover-text, #2C2823)); border-color: var(--t-btn-proof-pick-hover-border, var(--t-btn-ghost-hover-border, #2C2823)); }
-.b-proof-pick:active:not([disabled]) { background: var(--t-btn-proof-pick-active-bg, var(--t-btn-ghost-active-bg, transparent)); color: var(--t-btn-proof-pick-active-text, var(--t-btn-ghost-active-text, #2C2823)); border-color: var(--t-btn-proof-pick-active-border, var(--t-btn-ghost-active-border, #2C2823)); }
-.b-proof-pick:focus-visible { outline-color: var(--t-btn-proof-pick-focus, var(--t-btn-ghost-focus, #675F56)); }
-.b-proof-pick[disabled], .b-proof-pick.is-disabled { background: var(--t-btn-proof-pick-dis-bg, var(--t-btn-ghost-dis-bg, transparent)); color: var(--t-btn-proof-pick-dis-text, var(--t-btn-ghost-dis-text, #675F56)); border-color: var(--t-btn-proof-pick-dis-border, var(--t-btn-ghost-dis-border, #D8CFC2)); }
 
-.b-proof-replace { background: var(--t-btn-proof-replace-bg, var(--t-btn-ghost-bg, transparent)); color: var(--t-btn-proof-replace-text, var(--t-btn-ghost-text, #675F56)); border-color: var(--t-btn-proof-replace-border, var(--t-btn-ghost-border, #D8CFC2)); }
-.b-proof-replace:hover:not([disabled]) { background: var(--t-btn-proof-replace-hover-bg, var(--t-btn-ghost-hover-bg, transparent)); color: var(--t-btn-proof-replace-hover-text, var(--t-btn-ghost-hover-text, #2C2823)); border-color: var(--t-btn-proof-replace-hover-border, var(--t-btn-ghost-hover-border, #2C2823)); }
-.b-proof-replace:active:not([disabled]) { background: var(--t-btn-proof-replace-active-bg, var(--t-btn-ghost-active-bg, transparent)); color: var(--t-btn-proof-replace-active-text, var(--t-btn-ghost-active-text, #2C2823)); border-color: var(--t-btn-proof-replace-active-border, var(--t-btn-ghost-active-border, #2C2823)); }
-.b-proof-replace:focus-visible { outline-color: var(--t-btn-proof-replace-focus, var(--t-btn-ghost-focus, #675F56)); }
-.b-proof-replace[disabled], .b-proof-replace.is-disabled { background: var(--t-btn-proof-replace-dis-bg, var(--t-btn-ghost-dis-bg, transparent)); color: var(--t-btn-proof-replace-dis-text, var(--t-btn-ghost-dis-text, #675F56)); border-color: var(--t-btn-proof-replace-dis-border, var(--t-btn-ghost-dis-border, #D8CFC2)); }
 
-.b-proof-remove { background: var(--t-btn-proof-remove-bg, var(--t-btn-outline-bg, transparent)); color: var(--t-btn-proof-remove-text, var(--t-btn-outline-text, #2C2823)); border-color: var(--t-btn-proof-remove-border, var(--t-btn-outline-border, #2C2823)); }
-.b-proof-remove:hover:not([disabled]) { background: var(--t-btn-proof-remove-hover-bg, var(--t-btn-outline-hover-bg, #2C2823)); color: var(--t-btn-proof-remove-hover-text, var(--t-btn-outline-hover-text, #FBF9F6)); border-color: var(--t-btn-proof-remove-hover-border, var(--t-btn-outline-hover-border, #2C2823)); }
-.b-proof-remove:active:not([disabled]) { background: var(--t-btn-proof-remove-active-bg, var(--t-btn-outline-active-bg, #2C2823)); color: var(--t-btn-proof-remove-active-text, var(--t-btn-outline-active-text, #FBF9F6)); border-color: var(--t-btn-proof-remove-active-border, var(--t-btn-outline-active-border, #2C2823)); }
-.b-proof-remove:focus-visible { outline-color: var(--t-btn-proof-remove-focus, var(--t-btn-outline-focus, #2C2823)); }
-.b-proof-remove[disabled], .b-proof-remove.is-disabled { background: var(--t-btn-proof-remove-dis-bg, var(--t-btn-outline-dis-bg, transparent)); color: var(--t-btn-proof-remove-dis-text, var(--t-btn-outline-dis-text, #2C2823)); border-color: var(--t-btn-proof-remove-dis-border, var(--t-btn-outline-dis-border, #2C2823)); }
 
-.b-proof-send { background: var(--t-btn-proof-send-bg, var(--t-btn-primary-bg, #E8A0B0)); color: var(--t-btn-proof-send-text, var(--t-btn-primary-text, #2C2823)); border-color: var(--t-btn-proof-send-border, var(--t-btn-primary-border, transparent)); }
-.b-proof-send:hover:not([disabled]) { background: var(--t-btn-proof-send-hover-bg, var(--t-btn-primary-hover-bg, #D9166F)); color: var(--t-btn-proof-send-hover-text, var(--t-btn-primary-hover-text, #FFFFFF)); border-color: var(--t-btn-proof-send-hover-border, var(--t-btn-primary-hover-border, transparent)); }
-.b-proof-send:active:not([disabled]) { background: var(--t-btn-proof-send-active-bg, var(--t-btn-primary-active-bg, #D9166F)); color: var(--t-btn-proof-send-active-text, var(--t-btn-primary-active-text, #FFFFFF)); border-color: var(--t-btn-proof-send-active-border, var(--t-btn-primary-active-border, transparent)); }
-.b-proof-send:focus-visible { outline-color: var(--t-btn-proof-send-focus, var(--t-btn-primary-focus, #D9166F)); }
-.b-proof-send[disabled], .b-proof-send.is-disabled { background: var(--t-btn-proof-send-dis-bg, var(--t-btn-primary-dis-bg, #E8A0B0)); color: var(--t-btn-proof-send-dis-text, var(--t-btn-primary-dis-text, #2C2823)); border-color: var(--t-btn-proof-send-dis-border, var(--t-btn-primary-dis-border, transparent)); }
 
-.b-deposit-open { background: var(--t-btn-deposit-open-bg, var(--t-btn-primary-bg, #E8A0B0)); color: var(--t-btn-deposit-open-text, var(--t-btn-primary-text, #2C2823)); border-color: var(--t-btn-deposit-open-border, var(--t-btn-primary-border, transparent)); }
-.b-deposit-open:hover:not([disabled]) { background: var(--t-btn-deposit-open-hover-bg, var(--t-btn-primary-hover-bg, #D9166F)); color: var(--t-btn-deposit-open-hover-text, var(--t-btn-primary-hover-text, #FFFFFF)); border-color: var(--t-btn-deposit-open-hover-border, var(--t-btn-primary-hover-border, transparent)); }
-.b-deposit-open:active:not([disabled]) { background: var(--t-btn-deposit-open-active-bg, var(--t-btn-primary-active-bg, #D9166F)); color: var(--t-btn-deposit-open-active-text, var(--t-btn-primary-active-text, #FFFFFF)); border-color: var(--t-btn-deposit-open-active-border, var(--t-btn-primary-active-border, transparent)); }
-.b-deposit-open:focus-visible { outline-color: var(--t-btn-deposit-open-focus, var(--t-btn-primary-focus, #D9166F)); }
-.b-deposit-open[disabled], .b-deposit-open.is-disabled { background: var(--t-btn-deposit-open-dis-bg, var(--t-btn-primary-dis-bg, #E8A0B0)); color: var(--t-btn-deposit-open-dis-text, var(--t-btn-primary-dis-text, #2C2823)); border-color: var(--t-btn-deposit-open-dis-border, var(--t-btn-primary-dis-border, transparent)); }
 
 .b-wish-add-cart { background: var(--t-btn-wish-add-cart-bg, var(--t-btn-ghost-bg, transparent)); color: var(--t-btn-wish-add-cart-text, var(--t-btn-ghost-text, #675F56)); border-color: var(--t-btn-wish-add-cart-border, var(--t-btn-ghost-border, #D8CFC2)); }
 .b-wish-add-cart:hover:not([disabled]) { background: var(--t-btn-wish-add-cart-hover-bg, var(--t-btn-ghost-hover-bg, transparent)); color: var(--t-btn-wish-add-cart-hover-text, var(--t-btn-ghost-hover-text, #2C2823)); border-color: var(--t-btn-wish-add-cart-hover-border, var(--t-btn-ghost-hover-border, #2C2823)); }

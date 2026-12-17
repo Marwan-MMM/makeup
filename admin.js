@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — admin.js
+   Khayal — admin.js
    Secure admin dashboard on Supabase Auth + RLS.
    - No public registration; accounts are created in Supabase
      and authorized via the admin_users table (server-checked).
@@ -325,7 +325,10 @@
   function renderLogin(prefillError) {
     app.innerHTML =
       '<div class="adm-login-wrap"><div class="adm-login-card">' +
-      '<div class="brand"><span class="brand-main">BLUSH</span><span class="brand-sub">BEAUTY</span></div>' +
+      /* Run 37: the admin panel identifies the CURRENT business — Khayal /
+         خيال (the old BLUSH/BEAUTY wordmark is gone; brand-sub-ar keeps
+         the Arabic sub readable: letter-spacing disabled for Arabic). */
+      '<div class="brand"><span class="brand-main">KHAYAL</span><span class="brand-sub brand-sub-ar">خيال</span></div>' +
       '<h1>' + I.t('ad_login_title') + '</h1>' +
       '<p class="sub">' + I.t('ad_login_sub') + '</p>' +
       (prefillError ? '<div class="adm-login-error">' + UI.icon('alert', 16) + '<span>' + esc(prefillError) + '</span></div>' : '<div class="adm-login-error" id="login-error" hidden></div>') +
@@ -423,7 +426,7 @@
       (state.preview ? '<div class="adm-preview-banner">' + UI.icon('info', 15) + '<span>' + I.t('ad_preview_banner') + '</span></div>' : '') +
       '<div class="adm-shell">' +
       '<aside class="adm-side" id="adm-side">' +
-      '<div class="adm-brand"><span class="brand-main">BLUSH</span><span class="brand-sub">BEAUTY</span><p>' + I.t('ad_login_sub') + '</p></div>' +
+      '<div class="adm-brand"><span class="brand-main">KHAYAL</span><span class="brand-sub brand-sub-ar">خيال</span><p>' + I.t('ad_login_sub') + '</p></div>' +
       '<nav class="adm-nav" id="adm-nav"></nav>' +
       '<div class="adm-side-foot">' +
       '<a href="index.html" target="_blank" rel="noopener">' + UI.icon('external', 16) + I.t('ad_view_site') + '</a>' +
@@ -2915,7 +2918,14 @@
               '<td>' + esc(o.full_name) + '<div class="t-sub num">' + esc(o.phone) + '</div></td>' +
               '<td>' + I.fmtDateTime(o.created_at) + '</td>' +
               '<td>' + statusPill(o.status) + '</td>' +
-              '<td>' + payPill(o.payment_status) + '</td>' +
+              '<td>' + payPill(o.payment_status) + '<div class="t-sub">' + (o.payment_method === 'cod' ? I.t('cf_cod_label') : o.payment_method === 'instapay' ? I.t('pay_instapay') : esc(o.payment_method)) + '</div>' +
+               /* Run 37: deposit split for COD orders created while the
+                  optional feature is enabled — read-only, real stored
+                  amounts; historical orders (and any order placed with
+                  the feature off) never show this line. */
+               (o.payment_method === 'cod' && o.cod_deposit_required
+                 ? '<div class="t-sub">' + I.t('ad_orders_cod_deposit', { m: money(o.cod_deposit_amount), m2: money(o.cod_remaining_amount) }) + '</div>'
+                 : '') + '</td>' +
               '<td class="num-cell"><b>' + money(o.total) + '</b></td>' +
               '<td><div class="row-actions"><button type="button" class="icon-sm" data-open="' + esc(o.id) + '" aria-label="' + I.t('ad_order_details') + '">' + UI.icon('eye', 15) + '</button></div></td>' +
               '</tr>';
@@ -2984,7 +2994,9 @@
            payment method + overall payment status. */
         '<div class="od-payment mt-3">' +
         '<div class="od-kv"><span>' + I.t('tr_payment') + '</span><b>' +
-        (order.payment_method === 'cod' ? I.t('cf_cod_label') : esc(order.payment_method)) +
+        (order.payment_method === 'cod' ? I.t('cf_cod_label')
+          : order.payment_method === 'instapay' ? I.t('pay_instapay') /* Run 36 */
+          : esc(order.payment_method)) +
         '</b> ' + pill(I.t(I.payKey(order.payment_status)), order.payment_status === 'paid' ? 'pill-ok' : '') + '</div>' +
         '</div>' +
 
@@ -3351,8 +3363,18 @@
         '<div class="field mt-2"><label>' + I.t('ad_set_navlogo') + '</label>' +
         '<input type="file" class="input" id="st-navbar-logo" accept="image/png,.png">' +
         '<p class="hint">' + I.t('ad_set_navlogo_hint') + '</p>' +
+        /* Run 31: the preview is large enough to actually inspect the
+           artwork, reports the file's REAL pixel dimensions once
+           loaded, and renders a navbar strip that shows exactly how
+           the logo will appear at desktop navbar size (transparent
+           margins included — the navbar itself trims them for its
+           display copy; the uploaded file is never modified). */
         '<div class="mt-1" id="st-navlogo-preview"' + (s.navbar_logo_url ? '' : ' hidden') + '>' +
-        '<img id="st-navlogo-img" src="' + esc(s.navbar_logo_url || '') + '" alt="" style="max-height:52px;max-width:220px;border:1px solid var(--line);border-radius:2px;object-fit:contain;background:var(--surface-2)">' +
+        '<img id="st-navlogo-img" class="st-navlogo-img" src="' + esc(s.navbar_logo_url || '') + '" alt="">' +
+        '<p class="hint" id="st-navlogo-dims" style="margin-top:4px"></p>' +
+        '<div class="navlogo-navprev" id="st-navlogo-navprev"><img id="st-navlogo-navprev-img" src="' + esc(s.navbar_logo_url || '') + '" alt=""></div>' +
+        '<p class="hint" style="margin-top:2px">' + I.t('ad_set_navlogo_navprev') + '</p>' +
+        '<p class="hint">' + I.t('ad_set_navlogo_trim_note') + '</p>' +
         '</div>' +
         (s.navbar_logo_url ? '<button type="button" class="btn btn-ghost btn-sm mt-1" id="st-navlogo-remove">' + I.t('ad_set_navlogo_remove') + '</button>' : '') +
         '<p class="hint" id="st-navlogo-note"></p>' +
@@ -3392,6 +3414,46 @@
         switchRow('sw-sim', I.t('ad_set_sim'), s.payment_simulation) +
         '<div class="field mt-2" style="max-width:240px"><label>' + I.t('ad_set_shipping') + '</label>' +
         '<input class="input is-ltr" id="st-shipping" inputmode="decimal" value="' + esc(s.shipping_fee) + '"></div>' +
+        '</div>' +
+
+        /* ---------- Run 36: InstaPay payment settings (OPTIONAL method) ----------
+           Full-amount transfer method — NOT the removed mandatory-deposit
+           system. Saving uses the shared verified-save helpers; a database
+           without the instapay_* columns shows the migration hint above
+           and the column-fallback keeps other sections unaffected. */
+        '<div class="adm-card"><div class="flex-between" style="gap:10px;flex-wrap:wrap"><h2 style="margin:0">' + I.t('ad_set_instapay_h') + '</h2>' +
+        '<button type="button" class="btn btn-primary btn-sm b-save" id="st-save-instapay">' + I.t('ad_set_save_changes') + '</button></div>' +
+        '<p class="hint mb-2">' + I.t('ad_set_instapay_hint') + '</p>' +
+        (!state.preview && s.instapay_enabled === undefined
+          ? '<p class="hint mb-2" style="color:var(--danger)">' + I.t('ad_set_migration_missing_ip') + '</p>'
+          : '') +
+        '<p class="hint mb-2" id="st-err-note-instapay" style="color:var(--danger)"></p>' +
+        switchRow('sw-instapay', I.t('ad_set_instapay_enable'), s.instapay_enabled === true) +
+        '<div class="adm-form-grid g2 mt-2">' +
+        field(f('ip-address'), I.t('ad_set_instapay_address'), s.instapay_address, 'ltr') +
+        field(f('ip-holder'), I.t('ad_set_instapay_holder'), s.instapay_holder) +
+        '</div>' +
+        field(f('ip-instr-en'), I.t('ad_set_instapay_en'), s.instapay_instructions_en) +
+        field(f('ip-instr-ar'), I.t('ad_set_instapay_ar'), s.instapay_instructions_ar, 'rtl') +
+        '</div>' +
+
+        /* ---------- Run 37: optional 30% COD deposit (own card, own
+           save button — it can never be flipped by saving another
+           section). OFF by default; the percentage is displayed
+           read-only (fixed at 30, guarded by a DB CHECK). Applies to
+           COD orders only; InstaPay stays full-amount. */
+        '<div class="adm-card"><div class="flex-between" style="gap:10px;flex-wrap:wrap"><h2 style="margin:0">' + I.t('ad_set_cod_h') + '</h2>' +
+        '<button type="button" class="btn btn-primary btn-sm b-save" id="st-save-cod-deposit">' + I.t('ad_set_save_changes') + '</button></div>' +
+        '<p class="hint mb-2">' + I.t('ad_set_cod_hint') + '</p>' +
+        (!state.preview && s.cod_deposit_enabled === undefined
+          ? '<p class="hint mb-2" style="color:var(--danger)">' + I.t('ad_set_migration_missing_cd') + '</p>'
+          : '') +
+        '<p class="hint mb-2" id="st-err-note-cod-deposit" style="color:var(--danger)"></p>' +
+        switchRow('sw-cod-deposit', I.t('ad_set_cod_enable'), s.cod_deposit_enabled === true) +
+        '<div class="adm-form-grid g2 mt-2">' +
+        field(f('cod-pct'), I.t('ad_set_cod_pct'), String(s.cod_deposit_percentage === undefined ? 30 : s.cod_deposit_percentage), 'ltr', 'text') +
+        '</div>' +
+        '<p class="hint mt-1">' + I.t('ad_set_cod_pct_note') + '</p>' +
         '</div>' +
 
         '<div class="adm-card"><div class="flex-between" style="gap:10px;flex-wrap:wrap"><h2 style="margin:0">' + I.t('ad_set_ribbon') + '</h2>' +
@@ -3832,9 +3894,25 @@
             if (img) img.src = String(reader.result || '');
             if (prev) prev.hidden = false;
             note.textContent = I.t('ad_set_navlogo_preview_note');
+            /* Run 31: selected file → also refresh dimensions + navbar preview */
+            var np = q('#st-navlogo-navprev-img');
+            if (np) np.src = String(reader.result || '');
           };
           reader.readAsDataURL(file);
         });
+        /* Run 31: real pixel dimensions + live navbar preview whenever
+           the preview img loads (saved logo or pending selection). */
+        var dims = q('#st-navlogo-dims'), navPrev = q('#st-navlogo-navprev');
+        function reportDims() {
+          var w = img.naturalWidth, h = img.naturalHeight;
+          if (!w || !h) return;
+          if (dims) dims.textContent = I.t('ad_set_navlogo_dims').replace('%d1', w).replace('%d2', h);
+          if (navPrev) navPrev.hidden = false;
+        }
+        if (img) {
+          img.addEventListener('load', reportDims);
+          if (img.complete && img.naturalWidth) reportDims();
+        }
       })();
 
       /* ---------- Contact section: dedicated Save Changes ---------- */
@@ -3858,6 +3936,58 @@
           return verifySection('site_settings', submitted, CONTACT_KEYS);
         }).then(function () {
           saveSuccess(host, ['email','phone','wa','ig','wa-msg-en','wa-msg-ar','hours']);
+        }).catch(function (err) {
+          saveFail(btn, err, errNote);
+        });
+      });
+
+      /* ---------- InstaPay section: dedicated Save Changes (Run 36) ---------- */
+      q('#st-save-instapay').addEventListener('click', function () {
+        if (state.preview) { UI.toast(I.t('ad_demo_readonly'), 'info'); return; }
+        var btn = this, errNote = q('#st-err-note-instapay');
+        btn.disabled = true;
+        btn.textContent = I.t('ad_set_saving');
+        settingsNote(errNote, '');
+        var submitted = {
+          instapay_enabled: q('#sw-instapay').classList.contains('on'),
+          instapay_address: val(f('ip-address')).trim(),
+          instapay_holder: val(f('ip-holder')).trim(),
+          instapay_instructions_en: val(f('ip-instr-en')),
+          instapay_instructions_ar: val(f('ip-instr-ar'))
+        };
+        var IP_KEYS = Object.keys(submitted);
+        updateWithColumnFallback('site_settings', submitted).then(function (r) {
+          return verifySection('site_settings', submitted, IP_KEYS);
+        }).then(function () {
+          saveSuccess(host, ['ip-address', 'ip-holder', 'ip-instr-en', 'ip-instr-ar', 'sw-instapay']);
+        }).catch(function (err) {
+          saveFail(btn, err, errNote);
+        });
+      });
+
+      /* ---------- Optional 30% COD deposit section: dedicated Save
+         Changes (Run 37). The save sends ONLY cod_deposit_enabled — an
+         unrelated section save can never flip the feature, and the
+         percentage is display-only (fixed at 30, DB CHECK-guarded;
+         create_order recomputes everything server-side anyway). */
+      (function () {
+        var pctInput = document.getElementById(f('cod-pct'));
+        if (pctInput) pctInput.setAttribute('readonly', 'readonly');
+      })();
+      q('#st-save-cod-deposit').addEventListener('click', function () {
+        if (state.preview) { UI.toast(I.t('ad_demo_readonly'), 'info'); return; }
+        var btn = this, errNote = q('#st-err-note-cod-deposit');
+        btn.disabled = true;
+        btn.textContent = I.t('ad_set_saving');
+        settingsNote(errNote, '');
+        var submitted = {
+          cod_deposit_enabled: q('#sw-cod-deposit').classList.contains('on')
+        };
+        var CD_KEYS = Object.keys(submitted);
+        updateWithColumnFallback('site_settings', submitted).then(function (r) {
+          return verifySection('site_settings', submitted, CD_KEYS);
+        }).then(function () {
+          saveSuccess(host, ['sw-cod-deposit', 'cod-pct']);
         }).catch(function (err) {
           saveFail(btn, err, errNote);
         });

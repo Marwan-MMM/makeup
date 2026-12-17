@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — supabase-client.js
+   Khayal — supabase-client.js
    Single data layer for the whole site.
 
    mode 'supabase' — talks to Supabase (Postgres + Auth + Storage
@@ -826,6 +826,15 @@
         String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0') +
         '-' + String(Math.floor(1000 + Math.random() * 9000));
       var total = Math.round((subtotal + shipping) * 100) / 100;
+      /* Run 37: optional 30% COD deposit — demo mirrors the server rule
+         exactly (COD only, feature-gated by site_settings; amounts
+         computed here exactly like create_order computes them). */
+      var codDeposit = null, codRemaining = null;
+      if (method === 'cod' && DEMO.settings.cod_deposit_enabled === true) {
+        var pct = Number(DEMO.settings.cod_deposit_percentage) || 30;
+        codDeposit = Math.min(Math.round(total * pct / 100 * 100) / 100, total);
+        codRemaining = Math.round((total - codDeposit) * 100) / 100;
+      }
       var order = {
         id: 'demo-' + genUuid(),
         order_number: num,
@@ -844,6 +853,9 @@
         subtotal: subtotal,
         shipping_fee: shipping,
         total: total,
+        cod_deposit_required: codDeposit !== null,
+        cod_deposit_amount: codDeposit,
+        cod_remaining_amount: codRemaining,
         created_at: new Date().toISOString(),
         items: lines
       };

@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — checkout.js
+   Khayal — checkout.js
    Guest checkout. Collects contact + Egyptian governorate +
    address + the payment method. Order creation goes through the
    secure backend path (Edge Function / create_order database
@@ -213,6 +213,9 @@
       document.getElementById('co-subtotal').textContent = UI.money(subtotal);
       document.getElementById('co-shipping').textContent = UI.money(chargedShipping);
       document.getElementById('co-total').textContent = UI.money(total);
+      ipTotal = total; /* Run 36: InstaPay panel always shows the FULL total */
+      lastTotal = total; /* Run 37: for the COD deposit split */
+      updateCodDeposit(total, s); /* Run 37: COD deposit split (display only) */
       var discRow = document.getElementById('row-discount');
       discRow.hidden = !(discount > 0);
       document.getElementById('co-discount').textContent = '- ' + UI.money(discount);
@@ -293,9 +296,20 @@
        real gateway is configured — this guard makes the disabled state
        authoritative even if the markup was tampered with. In demo mode
        the clearly-labelled simulation proceeds. */
-    var cardMethod = method !== 'cod';
+    var cardMethod = method === 'visa' || method === 'mastercard' || method === 'meeza';
     if (cardMethod && DB.mode !== 'demo') {
       UI.toast(I.t('pay_card_not_live'), 'error');
+      return;
+    }
+    /* Run 36: InstaPay needs no gateway and works on the live
+       deployment — but the store must have configured its payment
+       address in Settings before orders can be placed with it. */
+    if (method === 'instapay' && !((ipSettings && ipSettings.instapay_address) || '')) {
+      fillInstapayPanel();
+      UI.toast(I.t('ip_need_config'), 'error');
+      submitting = false;
+      btn.disabled = false;
+      btn.textContent = I.t('co_place');
       return;
     }
     var payload = {
@@ -322,8 +336,12 @@
 
     DB.createOrder(payload).then(function (order) {
       sessionStorage.setItem('blush_last_order', JSON.stringify(order));
-      if (method === 'cod') {
-        /* COD: paid in cash on delivery. */
+      if (method === 'cod' || method === 'instapay') {
+        /* COD: paid in cash on delivery. InstaPay (Run 36): the order is
+           created with payment_status 'unpaid' — the customer transfers
+           the FULL amount using the checkout instructions and the store
+           verifies the transfer manually in Admin → Orders. No deposit,
+           no screenshot, no automatic approval. */
         UI.Cart.clear();
         window.location.href = 'order-confirm.html?order=' + encodeURIComponent(order.order_number);
         return;
@@ -399,10 +417,169 @@
   } });
 
   document.getElementById('place-order').addEventListener('click', placeOrder);
+  /* ---------- Run 36: InstaPay (OPTIONAL fifth payment method) ----------
+     Full-amount transfer — no percentage deposit, no screenshot
+     upload, no approval workflow (that system was removed in Run 29).
+     approval workflow (that system was removed completely in Run 29).
+     Configuration comes from Admin → Settings (site_settings.instapay_*)
+     and the method is hidden entirely when instapay_enabled is false. */
+  var ipTotal = 0;
+  var lastTotal = 0; /* Run 37: latest computed summary total for the COD deposit split */
+  var ipSettings = null;
+  function fillInstapayPanel() {
+    DB.getSettings().then(function (s) {
+      s = s || {};
+      ipSettings = s;
+      var addr = s.instapay_address || '';
+      var hold = s.instapay_holder || '';
+      var instr = I.lang === 'ar'
+        ? (s.instapay_instructions_ar || '')
+        : (s.instapay_instructions_en || '');
+      document.getElementById('ip-address').textContent = addr || I.t('ip_need_config');
+      document.getElementById('ip-holder').textContent = hold || '\u2014';
+      document.getElementById('ip-amount').textContent = UI.money(ipTotal);
+      document.getElementById('ip-instructions').textContent =
+        instr || I.t('ip_default_instructions');
+      document.getElementById('ip-copy-address').disabled = !addr;
+      document.getElementById('ip-copy-holder').disabled = !hold;
+    }).catch(function () {
+      document.getElementById('ip-amount').textContent = UI.money(ipTotal);
+      document.getElementById('ip-instructions').textContent = I.t('ip_default_instructions');
+    });
+  }
+  function copyText(txt) {
+    function done() { UI.toast(I.t('ip_copied'), 'ok'); }
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = txt;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); done(); }
+      catch (e) { UI.toast(I.t('error_generic'), 'error'); }
+      document.body.removeChild(ta);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(done).catch(fallback);
+    } else fallback();
+  }
+  [['ip-copy-address', 'ip-address'],
+   ['ip-copy-holder', 'ip-holder'],
+   ['ip-copy-amount', 'ip-amount']].forEach(function (p) {
+    var b = document.getElementById(p[0]);
+    if (b) b.addEventListener('click', function () {
+      copyText(document.getElementById(p[1]).textContent);
+    });
+  });
+
   document.querySelectorAll('input[name="payment"]').forEach(function (r) {
     r.addEventListener('change', function () {
-      var isCard = this.value !== 'cod';
+      /* Run 36: method-aware panels — card methods keep the simulated-
+         payment note (demo mode only), InstaPay shows the full-amount
+         transfer instructions, COD shows nothing extra. Run 37: with the
+         COD deposit feature enabled, selecting COD also reveals the
+         deposit split (display only; server computes the amounts). */
+      var v = this.value;
+      var isCard = v === 'visa' || v === 'mastercard' || v === 'meeza';
       document.getElementById('card-flow-note').hidden = !isCard;
+      document.getElementById('instapay-panel').hidden = v !== 'instapay';
+      if (v === 'instapay') fillInstapayPanel();
+      updateCodDeposit(lastTotal, null);
+    });
+  });
+
+  /* Run 36: InstaPay availability comes from Settings — when disabled the
+     option is hidden (a hidden choice is not a checkout restriction). If
+     it somehow got pre-selected, fall back to COD. */
+  DB.getSettings().then(function (s) {
+    var opt = document.getElementById('pay-opt-instapay');
+    if (!opt) return;
+    var enabled = !!(s && s.instapay_enabled);
+    opt.hidden = !enabled;
+    if (!enabled) {
+      var cur = document.querySelector('input[name="payment"]:checked');
+      if (cur && cur.value === 'instapay') {
+        document.getElementById('instapay-panel').hidden = true;
+        document.getElementById('card-flow-note').hidden = true;
+        var cod = document.querySelector('input[name="payment"][value="cod"]');
+        if (cod) cod.checked = true;
+      }
+    }
+  }).catch(function () { /* storefront keeps markup defaults */ });
+
+  /* ---------- Run 37: optional 30% COD deposit ----------
+     Feature-gated by site_settings.cod_deposit_enabled (OFF by default,
+     database-side). The panel and summary rows are DISPLAY ONLY —
+     create_order computes the authoritative deposit/remaining amounts
+     server-side from site_settings; the browser never sends amounts.
+     Applies to COD only: InstaPay stays a full-amount transfer and the
+     card methods are untouched. When the setting is off (or the database
+     predates the Run 37 migration, so the keys are absent) the panel
+     stays hidden and COD behaves exactly as before. */
+  var codEnabled = false;
+  function codDepositOf(total) {
+    var pct = Number((codSettings && codSettings.cod_deposit_percentage) || 30);
+    var d = Math.round(Number(total) * pct / 100 * 100) / 100;
+    if (d < 0) d = 0;
+    if (d > Number(total)) d = Number(total);
+    return { deposit: d, remaining: Math.round((Number(total) - d) * 100) / 100 };
+  }
+  function updateCodDeposit(total, s) {
+    if (s) codSettings = s;
+    var panel = document.getElementById('cod-deposit-panel');
+    if (!panel) return;
+    codEnabled = !!(codSettings && codSettings.cod_deposit_enabled === true);
+    var method = (document.querySelector('input[name="payment"]:checked') || {}).value;
+    var show = codEnabled && method === 'cod';
+    panel.hidden = !show;
+    if (show) fillCodDepositPanel(Number(total));
+    /* summary split rows (under the total) */
+    var dRow = document.getElementById('row-cod-deposit');
+    var rRow = document.getElementById('row-cod-remaining');
+    if (dRow && rRow) {
+      dRow.hidden = !show;
+      rRow.hidden = !show;
+      if (show) {
+        var split = codDepositOf(total);
+        document.getElementById('co-cod-deposit').textContent = UI.money(split.deposit);
+        document.getElementById('co-cod-remaining').textContent = UI.money(split.remaining);
+      }
+    }
+  }
+  function fillCodDepositPanel(total) {
+    var addr = (codSettings && codSettings.instapay_address) || '';
+    var hold = (codSettings && codSettings.instapay_holder) || '';
+    var instr = I.lang === 'ar'
+      ? ((codSettings && codSettings.instapay_instructions_ar) || '')
+      : ((codSettings && codSettings.instapay_instructions_en) || '');
+    var split = codDepositOf(total);
+    document.getElementById('cd-total').textContent = UI.money(total);
+    document.getElementById('cd-deposit').textContent = UI.money(split.deposit);
+    document.getElementById('cd-remaining').textContent = UI.money(split.remaining);
+    document.getElementById('cd-address').textContent = addr || I.t('ip_need_config');
+    document.getElementById('cd-holder').textContent = hold || '\u2014';
+    document.getElementById('cd-instructions').textContent =
+      instr || I.t('ip_default_instructions');
+    var bd = document.getElementById('cd-copy-deposit');
+    var ba = document.getElementById('cd-copy-address');
+    if (bd) bd.disabled = false;
+    if (ba) ba.disabled = !addr;
+  }
+  var codSettings = null;
+  DB.getSettings().then(function (s) {
+    codSettings = s || {};
+    /* drawSummary refreshes the split whenever totals change; here we
+       only need the gate re-applied once settings arrive (also covers
+       settings resolving after the first drawSummary). */
+    updateCodDeposit(lastTotal, codSettings);
+  }).catch(function () { /* feature stays hidden without settings */ });
+
+  [['cd-copy-deposit', 'cd-deposit'],
+   ['cd-copy-address', 'cd-address']].forEach(function (p) {
+    var b = document.getElementById(p[0]);
+    if (b) b.addEventListener('click', function () {
+      copyText(document.getElementById(p[1]).textContent);
     });
   });
 

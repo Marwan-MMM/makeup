@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — shop.js
+   Khayal — shop.js
    Shop page: category + subcategory filtering (subcategories
    only when enabled in settings and only those with active
    products), price range, availability, sale filter, sorting,

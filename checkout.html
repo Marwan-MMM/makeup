@@ -18,9 +18,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <script>/* Run 16: anti-FOUC theme bootstrap — applies the cached published
-     theme BEFORE stylesheets load (no flash of the default theme). */
-  try{var _t=JSON.parse(sessionStorage.getItem("bb_theme_active")||"null");
+  <script>/* Run 16/37: anti-FOUC theme bootstrap — applies the cached published
+     theme BEFORE stylesheets load (no flash of the default theme).
+     Run 37: falls back to the localStorage mirror when sessionStorage is
+     empty (new tab / new session) — the session-only cache was the root
+     cause of the default-theme flash; mirror is kept fresh by theme.js. */
+  try{var _t=null;
+  try{_t=JSON.parse(sessionStorage.getItem("bb_theme_active")||"null");}catch(_e1){}
+  if(!_t){try{_t=JSON.parse(localStorage.getItem("bb_theme_active")||"null");}catch(_e2){}}
   if(_t){var _s=document.documentElement.style;for(var _k in _t){if(_t[_k])_s.setProperty("--t-"+_k,_t[_k]);}}
   window.__BB_THEME_BOOTSTRAP_DONE__=true;}catch(_e){}</script>
   <link rel="stylesheet" href="styles.css">
@@ -87,11 +92,13 @@
             </div>
           </div>
 
-          <!-- Run 29: payment methods — COD or online card. The old
-               mandatory 50% InstaPay deposit system is removed. Card
-               payments activate only with a real gateway (see
-               NO PUBLISH - PAYMENT GATEWAY INTEGRATION (Run 29).md); until then the card
-               options stay disabled with an honest notice. -->
+          <!-- Run 29 removed the mandatory 50% InstaPay deposit system
+               completely. Run 36 adds InstaPay back as a FIFTH, OPTIONAL
+               method (full-amount transfer — no deposit, no screenshot,
+               no approval). Card payments still activate only with a real
+               gateway (see NO PUBLISH - PAYMENT GATEWAY INTEGRATION
+               (Run 29).md); until then the card options stay disabled
+               with an honest notice. InstaPay needs no gateway. -->
           <div class="co-block">
             <h2 data-i18n="co_payment"></h2>
             <div class="pay-options" id="pay-options">
@@ -135,12 +142,55 @@
                   </span>
                 </label>
               </div>
+              <!-- Run 36: InstaPay — OPTIONAL fifth method. Hidden entirely
+                   when disabled in Admin → Settings (instapay_enabled).
+                   The icon is an inline SVG transfer mark (not a shipped
+                   trademark asset). -->
+              <div class="pay-option" id="pay-opt-instapay">
+                <input type="radio" name="payment" id="pay-instapay" value="instapay">
+                <label for="pay-instapay">
+                  <span class="pay-radio"></span>
+                  <span><span class="pay-name"><svg class="pay-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><defs><linearGradient id="ipg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A2AD6"/><stop offset="1" stop-color="#7A28C9"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#ipg)"/><path d="M7 9.8h7.2l-2-2 1.4-1.4 4.1 4.1-4.1 4.1-1.4-1.4 2-2H7V9.8z" fill="#fff"/><path d="M17 16.2H9.8l2 2-1.4 1.4-4.1-4.1 4.1-4.1 1.4 1.4-2 2H17v1.4z" fill="#fff" opacity=".9"/></svg><span data-i18n="pay_instapay"></span></span>
+                  <span class="pay-desc" data-i18n="pay_instapay_desc"></span>
+                  <span class="pay-tags"><span class="pay-tag" data-i18n="pay_instapay"></span></span>
+                  </span>
+                </label>
+              </div>
             </div>
             <div class="sim-notice" id="sim-notice">
               <span id="sim-notice-icon"></span>
               <span data-i18n="pay_sim_notice"></span>
             </div>
             <p class="hint mt-1" id="card-flow-note" data-i18n="co_card_note"></p>
+            <!-- Run 36: InstaPay instructions — filled from Admin →
+                 Settings (site_settings.instapay_*). Shows the FULL order
+                 total; copy buttons; no screenshot upload, no deposit. -->
+            <div class="ip-panel" id="instapay-panel" hidden>
+              <h3 id="ip-title" data-i18n="ip_title"></h3>
+              <div class="ip-row"><span class="ip-k" data-i18n="ip_address"></span><span class="ip-v is-ltr" id="ip-address"></span><button type="button" class="btn btn-outline btn-sm ip-copy" id="ip-copy-address" data-i18n="ip_copy"></button></div>
+              <div class="ip-row"><span class="ip-k" data-i18n="ip_holder"></span><span class="ip-v" id="ip-holder"></span><button type="button" class="btn btn-outline btn-sm ip-copy" id="ip-copy-holder" data-i18n="ip_copy"></button></div>
+              <div class="ip-row"><span class="ip-k" data-i18n="ip_amount"></span><span class="ip-v" id="ip-amount"></span><button type="button" class="btn btn-outline btn-sm ip-copy" id="ip-copy-amount" data-i18n="ip_copy"></button></div>
+              <div class="ip-instr" id="ip-instructions"></div>
+              <p class="ip-note" data-i18n="ip_full_note"></p>
+            </div>
+            <!-- Run 37: optional 30% COD deposit — shown ONLY while the
+                 store enables it in Admin → Settings AND Cash on Delivery
+                 is selected. DISPLAY ONLY: create_order computes the
+                 authoritative amounts server-side from site_settings; the
+                 browser sends no amounts. No screenshot upload, no
+                 validation gate — placing the order works exactly like a
+                 normal COD order. InstaPay / card methods never see it. -->
+            <div class="ip-panel cd-panel" id="cod-deposit-panel" hidden>
+              <h3 data-i18n="cd_panel_title"></h3>
+              <p class="ip-note" data-i18n="cd_explain" style="color:var(--ink-2);font-weight:500"></p>
+              <div class="ip-row"><span class="ip-k" data-i18n="cd_total"></span><span class="ip-v" id="cd-total"></span></div>
+              <div class="ip-row"><span class="ip-k" data-i18n="cd_deposit"></span><span class="ip-v" id="cd-deposit"></span><button type="button" class="btn btn-outline btn-sm ip-copy" id="cd-copy-deposit" data-i18n="ip_copy"></button></div>
+              <div class="ip-row"><span class="ip-k" data-i18n="cd_remaining"></span><span class="ip-v" id="cd-remaining"></span></div>
+              <div class="ip-row"><span class="ip-k" data-i18n="ip_address"></span><span class="ip-v is-ltr" id="cd-address"></span><button type="button" class="btn btn-outline btn-sm ip-copy" id="cd-copy-address" data-i18n="ip_copy"></button></div>
+              <div class="ip-row"><span class="ip-k" data-i18n="ip_holder"></span><span class="ip-v" id="cd-holder"></span></div>
+              <div class="ip-instr" id="cd-instructions"></div>
+              <p class="ip-note" data-i18n="cd_transfer_note"></p>
+            </div>
           </div>
 
         </form>
@@ -165,6 +215,11 @@
             <div class="row" id="row-coupon" hidden><span id="co-coupon-label"></span><b id="co-coupon-discount"></b></div>
             <div class="row"><span data-i18n="co_shipping"></span><b id="co-shipping"></b></div>
             <div class="row total"><span data-i18n="co_total"></span><b id="co-total"></b></div>
+            <!-- Run 37: shown only when the COD deposit feature is enabled
+                 AND Cash on Delivery is selected — the split of the total
+                 (deposit to transfer now / cash remaining on delivery). -->
+            <div class="row" id="row-cod-deposit" hidden><span data-i18n="cd_summary_deposit"></span><b id="co-cod-deposit"></b></div>
+            <div class="row" id="row-cod-remaining" hidden><span data-i18n="cd_summary_remaining"></span><b id="co-cod-remaining"></b></div>
           </div>
           <button type="button" class="btn btn-primary btn-block b-place-order" id="place-order" data-i18n="co_place"></button>
           <p class="summary-note" id="co-items-count"></p>

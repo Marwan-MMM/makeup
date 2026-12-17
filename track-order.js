@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — track-order.js
+   Khayal — track-order.js
    Guest order tracking. Requires BOTH the order number and
    the phone number used at checkout; the backend function
    returns nothing unless both match, so no other customer's

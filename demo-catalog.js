@@ -1,5 +1,5 @@
 /* ============================================================
-   Blush Beauty — demo-catalog.js
+   Khayal — demo-catalog.js
    Local PLACEHOLDER catalog used ONLY when Supabase is not
    configured (config.js has no URL/key). It lets the prototype
    be previewed and QA-tested end-to-end without a backend.
@@ -313,6 +313,19 @@
     shipping_fee: 65,
     show_shade_prices: true,
     payment_simulation: true,
+    /* Run 36: InstaPay optional method — demo defaults (clearly a demo
+       placeholder, not real credentials; the live store configures its
+       own values in Admin → Settings). */
+    instapay_enabled: true,
+    instapay_address: 'demo.store@instapay',
+    instapay_holder: 'Khayal (demo store)',
+    instapay_instructions_en: 'Demo instructions: transfer the FULL order amount to the demo address via InstaPay, using your order number as the reference. No deposit, no screenshot.',
+    instapay_instructions_ar: 'تعليمات تجريبية: حوّلي كامل مبلغ الطلب إلى العنوان التجريبي عبر انستاباي مستخدمةً رقم الطلب كمرجع. لا عربون ولا لقطة شاشة.',
+    /* Run 37: optional 30% COD deposit — demo starts OFF (the production
+       default). Enabling it in the demo admin exercises the checkout
+       deposit split and the confirm-page deposit rows end to end. */
+    cod_deposit_enabled: false,
+    cod_deposit_percentage: 30,
     promo_ribbon_enabled: true,
     promo_ribbon_text_en: 'Glow, girl, glow! \u2728',
     promo_ribbon_text_ar: '',
