@@ -238,7 +238,7 @@
       wa_cf_total: 'Final Total',
       wa_cf_method: 'Payment method',
       wa_cf_deposit: 'Deposit paid in advance: {m} \u2014 remaining on delivery: {m2}',
-      wa_cf_thanks: 'Thank you for shopping with Khayal!'
+      wa_cf_thanks: 'Thank you for shopping with Khayal!',
       /* Run 39: InstaPay panel wording follows the new flow */
       ip_full_note_r39: 'Transfer the FULL order amount to the address above through InstaPay. Your screenshot is uploaded in the confirmation popup after you click Place Order. The order is recorded with payment status "Unpaid" until the store verifies the transfer.',
       cf_instapay_pending: 'Unpaid \u2014 transfer the full amount via InstaPay using the checkout instructions. The store verifies the transfer manually.',
@@ -1285,7 +1285,7 @@
       wa_cf_total: 'الإجمالي النهائي',
       wa_cf_method: 'طريقة الدفع',
       wa_cf_deposit: 'العربون المدفوع مقدماً: {m} \u2014 المتبقي عند الاستلام: {m2}',
-      wa_cf_thanks: 'شكراً لتسوقك من خَيَال!'
+      wa_cf_thanks: 'شكراً لتسوقك من خَيَال!',
       /* Run 39: صياغة لوحة انستاباي وفق المسار الجديد */
       ip_full_note_r39: 'حوّلي كامل مبلغ الطلب إلى العنوان أعلاه عبر انستاباي. تُرفع لقطة الشاشة في نافذة التأكيد بعد الضغط على «إتمام الطلب». يُسجَّل الطلب بحالة دفع «غير مدفوع» حتى يقوم المتجر بالتحقق من التحويل.',
       cf_instapay_pending: 'غير مدفوع \u2014 حوّلي كامل المبلغ عبر انستاباي وفق تعليمات الدفع. يتم التحقق من التحويل يدوياً من المتجر.',

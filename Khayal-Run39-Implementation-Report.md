@@ -80,3 +80,13 @@ See the changelog entry "Run 39 — ROOT CAUSES" (card gate ignored the setting;
 ## 15. Deliverable
 
 **`Khayal-Run-39.zip`** — complete project (site, NO PUBLISH SQL/docs/tests, `supabase/functions/create-order/index.ts`, updated guide/checklist/changelog/report; excludes node_modules, caches, credentials). Deployment output: `DEPLOY READY - UPLOAD THESE FILES ONLY/` (34 files, verified byte-identical to the repo copies, zero NO PUBLISH / SQL / supabase leakage). **Every file prefixed `NO PUBLISH` must NOT be published** — they are internal documentation, migrations and tests; the Netlify build excludes them automatically.
+
+## POST-DELIVERY FIX (2026-12-19): blank white page on the GitHub deployment
+
+**Reported:** `Uncaught SyntaxError: Unexpected identifier 'ip_full_note_r39'` (translations.js) + `main.js:722 Cannot read properties of undefined (reading 't')` — blank page.
+
+**Root cause (mine):** the Run 39 admin-keys insert added `wa_cf_thanks:` as the LAST line of BOTH dictionary blocks (EN + AR) without a trailing comma, so `translations.js` failed to parse → `window.I18N` undefined → every `I.t()` call died → blank page. My `node --check` on translations.js had run BEFORE that last insert batch, so the slip reached the zip.
+
+**Fix:** both commas restored. **Regression guard added:** the r39 source suite now LOADS `translations.js` in a Node VM (EN + AR, browser-stubbed) and asserts `window.I18N` boots and every Run 39 key resolves to real text — the negative test reproduced the EXACT field error before the fix; after the fix the suite is 50/50. All suites re-run green (r39 50/50, r38 26/26, r37 28/28). DEPLOY READY re-synced and `Khayal-Run-39.zip` rebuilt (sha256 `ee7ce62b…`, 141 files, deployed-copy syntax + commas verified inside the zip).
+
+**Action required:** re-upload the corrected `translations.js` — or the whole `DEPLOY READY - UPLOAD THESE FILES ONLY/` folder (recommended). No SQL or Edge Function change; the migration/verification steps in sections 10–14 are unchanged.
