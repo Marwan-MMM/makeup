@@ -90,7 +90,7 @@
   overflow: hidden;
 }
 .navlogo-navprev img {
-  height: 46px;              /* mirrors .navbar-logo-img at <600px widths */
+  height: 36px;              /* Run 38: mirrors the live >=600px navbar band clamp(34px, 2.8vw, 38px) */
   width: auto;
   max-width: 60%;
   object-fit: contain;

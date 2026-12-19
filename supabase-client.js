@@ -854,8 +854,11 @@
         shipping_fee: shipping,
         total: total,
         cod_deposit_required: codDeposit !== null,
+        cod_deposit_percent: codDeposit !== null ? (Number(DEMO.settings.cod_deposit_percentage) || 30) : null,
         cod_deposit_amount: codDeposit,
         cod_remaining_amount: codRemaining,
+        payment_proof_path: (payload.payment && payload.payment.proof_path) || null,
+        payment_proof_uploaded_at: (payload.payment && payload.payment.proof_path) ? new Date().toISOString() : null,
         created_at: new Date().toISOString(),
         items: lines
       };
@@ -884,6 +887,11 @@
          consumes it; the browser-supplied code is only a lookup key —
          the discount itself is recomputed server-side. */
       coupon_code: String((payload.coupon_code || '')).trim() || undefined,
+      /* Run 39: payment screenshot reference ({ proof_path }) for the
+         InstaPay full-amount proof and the optional COD deposit proof.
+         Amounts are NEVER sent — create_order computes and enforces
+         everything server-side. */
+      payment: payload.payment || null,
       /* Run 13: the visitor's server-issued wheel identity uuid, so a
          qualifying order can grant the order-based free spin. The uuid
          alone cannot mint identities — the HMAC secret stays on the
@@ -998,6 +1006,56 @@
     }).then(function (res) {
       if (res.error) throw new Error(res.error.message);
       return res.data;
+    });
+  }
+
+  /* ----------------------------------------------------------------
+     Run 39 — payment screenshot upload (PRIVATE payment-proofs bucket)
+     Converts any accepted raster to WebP via the centralized BB_WEBP
+     utility (proof profile: max 2000px, quality 0.95 — transaction
+     screenshots stay legible) and uploads it under the ONLY path shape
+     the Storage policy accepts: orders/<requestId>.webp. The requestId
+     is the order's client_request_id, so create_order can BIND the
+     file to THIS order attempt (a screenshot can never be attached to
+     a different order). upsert:true makes an idempotent retry after a
+     failed submission overwrite the customer's OWN file only. The
+     bucket is private: nothing here can read or list screenshots.
+  ---------------------------------------------------------------- */
+  var PROOF_BUCKET = 'payment-proofs';
+  var PROOF_MAX_MB = 5;
+  var PROOF_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+  function uploadPaymentProof(file, requestId) {
+    if (!file || !file.type) {
+      return Promise.reject(new Error('No screenshot file selected.'));
+    }
+    if (PROOF_TYPES.indexOf(file.type) === -1) {
+      return Promise.reject(new Error('Unsupported screenshot type. Please upload a JPG, PNG or WebP image.'));
+    }
+    if (file.size > PROOF_MAX_MB * 1024 * 1024) {
+      return Promise.reject(new Error('The screenshot is larger than 5 MB. Please upload a smaller image.'));
+    }
+    if (!requestId) {
+      return Promise.reject(new Error('Missing order reference for the screenshot.'));
+    }
+    if (MODE === 'demo') return Promise.resolve('orders/' + requestId + '.webp');
+    var opts = (window.BB_WEBP && window.BB_WEBP.options('proof')) || { maxDim: 2000, quality: 0.95 };
+    var convertP = (window.BB_WEBP && window.BB_WEBP.convert)
+      ? window.BB_WEBP.convert(file, opts)
+      : Promise.resolve(null);
+    return convertP.then(function (out) {
+      var payload = file, ctype = file.type;
+      if (out && out.passthrough) { /* already WebP — upload untouched */ }
+      else if (out) { payload = out.blob; ctype = 'image/webp'; }
+      else {
+        return Promise.reject(new Error('Unsupported screenshot type. Please upload a JPG, PNG or WebP image.'));
+      }
+      var path = 'orders/' + requestId + '.webp';
+      return client.storage.from(PROOF_BUCKET).upload(path, payload, {
+        contentType: ctype, upsert: true
+      }).then(function (res) {
+        if (res.error) throw res.error;
+        return path;
+      });
     });
   }
 
@@ -1264,6 +1322,82 @@
     setOrderStatus: function (orderId, status) {
       return client.rpc('admin_set_order_status', { p_order_id: orderId, p_status: status });
     },
+    /* ---- Run 39: per-order delivery fee + payment-screenshot admin ----
+       updateDeliveryFee: the server-side recalculation RPC (final total
+       = subtotal − coupon discount + fee; the COD deposit amount is
+       historical and never recalculated; returns before/after values so
+       the change is never silent). clearPaymentProof: nulls the order's
+       screenshot REFERENCE after the Storage object was deleted
+       client-side (the SQL never deletes storage files). paymentProofUrl:
+       a short-lived signed URL of the PRIVATE screenshot — admins only,
+       never public. */
+    updateDeliveryFee: function (orderId, fee) {
+      if (MODE === 'demo') {
+        var orders = demoOrdersAll();
+        var o = orders.find(function (x) { return x.id === orderId; });
+        if (!o) return Promise.reject(new Error('Order not found.'));
+        var oldFee = o.shipping_fee;
+        var oldTotal = o.total, oldRemaining = o.cod_remaining_amount;
+        o.shipping_fee = Math.round(Number(fee) * 100) / 100;
+        o.total = Math.round((o.subtotal - (o.coupon_discount || 0) + o.shipping_fee) * 100) / 100;
+        if (o.cod_deposit_required && o.cod_deposit_amount != null) {
+          o.cod_remaining_amount = Math.round((o.total - o.cod_deposit_amount) * 100) / 100;
+        }
+        DEMO.saveOrders(orders);
+        return Promise.resolve({
+          ok: true, order_id: orderId, order_number: o.order_number,
+          old_delivery_fee: oldFee,
+          new_delivery_fee: o.shipping_fee,
+          old_total: oldTotal, new_total: o.total,
+          subtotal: o.subtotal, coupon_discount: o.coupon_discount || 0,
+          cod_deposit_required: o.cod_deposit_required,
+          cod_deposit_amount: o.cod_deposit_amount,
+          cod_deposit_verified: o.payment_status === 'paid',
+          old_remaining: oldRemaining, new_remaining: o.cod_remaining_amount,
+          payment_proof_path: o.payment_proof_path || null,
+          payment_status: o.payment_status
+        });
+      }
+      return client.rpc('admin_update_order_delivery_fee', {
+        p_order_id: orderId, p_delivery_fee: Number(fee)
+      }).then(function (res) { if (res.error) throw res.error; return res.data; });
+    },
+    clearPaymentProof: function (orderId) {
+      if (MODE === 'demo') {
+        var orders = demoOrdersAll();
+        var o = orders.find(function (x) { return x.id === orderId; });
+        if (!o) return Promise.reject(new Error('Order not found.'));
+        var path = o.payment_proof_path || null;
+        o.payment_proof_path = null;
+        o.payment_proof_uploaded_at = null;
+        DEMO.saveOrders(orders);
+        return Promise.resolve({ ok: true, cleared: !!path, order_number: o.order_number, deleted_path: path });
+      }
+      return client.rpc('admin_clear_payment_proof', { p_order_id: orderId })
+        .then(function (res) { if (res.error) throw res.error; return res.data; });
+    },
+    paymentProofUrl: function (path, expiresInSeconds) {
+      if (MODE === 'demo') return Promise.resolve(null);
+      if (!path) return Promise.reject(new Error('No payment screenshot on this order.'));
+      return client.storage.from('payment-proofs')
+        .createSignedUrl(path, expiresInSeconds || 300)
+        .then(function (res) {
+          if (res.error) throw res.error;
+          return res.data && res.data.signedUrl ? res.data.signedUrl : null;
+        });
+    },
+    deleteProofObject: function (path) {
+      /* Deletes the Storage object of the payment screenshot through
+         the admin-scoped DELETE policy (Run 39) — the bucket is private
+         and this works ONLY for an authenticated admin and ONLY for
+         payment-proofs paths matching the order-proof shape. */
+      if (MODE === 'demo') return Promise.resolve({ removed: true });
+      if (!path || String(path).indexOf('..') !== -1) {
+        return Promise.reject(new Error('Invalid screenshot path.'));
+      }
+      return client.storage.from('payment-proofs').remove([path])
+        .then(function (res) { if (res.error) throw res.error; return { removed: true }; });
+    },
     adjustStock: function (productId, change, notes, shadeId) {
       var args = { p_product_id: productId, p_change: change, p_notes: notes || null };
       if (shadeId) args.p_shade_id = shadeId;
@@ -1504,6 +1638,9 @@
     effectiveStock: effectiveStock, /* Run 22: one availability rule everywhere */
     isDemoId: isDemoId,
     createOrder: createOrder,
+    /* Run 39: payment-screenshot upload + order attempt reference */
+    newRequestId: genUuid,
+    uploadPaymentProof: uploadPaymentProof,
     trackOrder: trackOrder,
     confirmSimulatedPayment: confirmSimulatedPayment,
     normalizePhone: normalizePhone,

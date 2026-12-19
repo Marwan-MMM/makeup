@@ -171,7 +171,7 @@
               <div class="ip-row"><span class="ip-k" data-i18n="ip_holder"></span><span class="ip-v" id="ip-holder"></span><button type="button" class="btn btn-outline btn-sm ip-copy" id="ip-copy-holder" data-i18n="ip_copy"></button></div>
               <div class="ip-row"><span class="ip-k" data-i18n="ip_amount"></span><span class="ip-v" id="ip-amount"></span><button type="button" class="btn btn-outline btn-sm ip-copy" id="ip-copy-amount" data-i18n="ip_copy"></button></div>
               <div class="ip-instr" id="ip-instructions"></div>
-              <p class="ip-note" data-i18n="ip_full_note"></p>
+              <p class="ip-note" data-i18n="ip_full_note_r39"></p>
             </div>
             <!-- Run 37: optional 30% COD deposit — shown ONLY while the
                  store enables it in Admin → Settings AND Cash on Delivery
@@ -237,6 +237,39 @@
 
   <footer id="site-footer" class="site-footer"></footer>
   <div id="toast-root"></div>
+
+  <!-- Run 39: payment-screenshot confirmation popup — ONE shared modal
+       for the COD deposit flow (when enabled in Admin → Settings) and
+       the InstaPay full-amount flow. Labels are translation-bound; the
+       amounts and rows are filled by checkout.js from LIVE settings.
+       The order is submitted ONLY from here: the screenshot is
+       mandatory, validated client-side (JPG/PNG/WebP, 5 MB) and the
+       Storage bucket enforces the same limits server-side. -->
+  <div class="modal-backdrop" id="pp-backdrop" hidden>
+    <div class="modal pp-modal" role="dialog" aria-modal="true" aria-labelledby="pp-title">
+      <h3 class="modal-title" id="pp-title"></h3>
+      <p class="modal-text" id="pp-explain"></p>
+      <div class="ip-panel pp-details" id="pp-details">
+        <div class="ip-row"><span class="ip-k" id="pp-total-label"></span><span class="ip-v" id="pp-total"></span></div>
+        <div class="ip-row" id="pp-row-deposit"><span class="ip-k" id="pp-deposit-label"></span><span class="ip-v" id="pp-deposit"></span></div>
+        <div class="ip-row" id="pp-row-remaining"><span class="ip-k" data-i18n="pp_row_remaining"></span><span class="ip-v" id="pp-remaining"></span></div>
+        <div class="ip-row"><span class="ip-k" data-i18n="ip_address"></span><span class="ip-v is-ltr" id="pp-address"></span><button type="button" class="btn btn-outline btn-sm ip-copy" id="pp-copy-address" data-i18n="ip_copy"></button></div>
+        <div class="ip-row" id="pp-row-holder"><span class="ip-k" data-i18n="ip_holder"></span><span class="ip-v" id="pp-holder"></span></div>
+        <div class="ip-instr" id="pp-instructions"></div>
+      </div>
+      <div class="field pp-upload">
+        <label for="pp-file" data-i18n="pp_upload_label"></label>
+        <input class="input" id="pp-file" type="file" accept="image/jpeg,image/png,image/webp">
+        <p class="hint" data-i18n="pp_upload_hint"></p>
+        <p class="field-error" id="pp-file-err"></p>
+        <div class="pp-preview" id="pp-preview" hidden><img id="pp-preview-img" alt=""></div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="pp-cancel" data-i18n="ad_cancel"></button>
+        <button type="button" class="btn btn-primary" id="pp-confirm"></button>
+      </div>
+    </div>
+  </div>
 
   <script src="supabase-js.min.js"></script>
   <script src="config.js"></script>

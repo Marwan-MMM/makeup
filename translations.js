@@ -190,6 +190,57 @@
       ip_full_note: 'Transfer the FULL order amount to the address above through InstaPay. The order is recorded with payment status "Unpaid" until the store verifies the transfer. No deposit and no screenshot required.',
       ip_need_config: 'Not configured yet \u2014 the store must set its InstaPay address in Admin \u2192 Settings.',
       ip_default_instructions: 'Open your banking/InstaPay app, choose "Send to InstaPay address", enter the address and the full amount, then confirm. Use your order number as the transfer reference.',
+      /* Run 39: payment-screenshot confirmation popups (COD deposit + InstaPay) */
+      pp_title_cod: 'Confirm your COD deposit',
+      pp_explain_cod: 'You selected Cash on Delivery. A deposit of {pct}% of your order total is required before your order can be processed. Please transfer the deposit through InstaPay and upload your payment screenshot below.',
+      pp_title_ip: 'Complete Your InstaPay Payment',
+      pp_explain_ip: 'Please transfer the FULL order total through InstaPay and upload the transfer screenshot below. The store verifies your transfer and confirms the order.',
+      pp_row_total: 'Order total',
+      pp_row_deposit: 'Deposit to transfer now ({pct}%)',
+      pp_row_remaining: 'Remaining \u2014 paid in cash on delivery',
+      pp_row_amount: 'Amount to transfer',
+      pp_upload_label: 'Upload Payment Screenshot',
+      pp_upload_hint: 'JPG, PNG or WebP \u00b7 up to 5 MB',
+      pp_err_type: 'Unsupported file type \u2014 please upload a JPG, PNG or WebP image.',
+      pp_err_size: 'The file is larger than 5 MB \u2014 please upload a smaller image.',
+      pp_err_nofile: 'Please upload the payment screenshot first.',
+      pp_err_upload: 'The screenshot upload failed. Please try again.',
+      pp_uploading: 'Uploading your screenshot\u2026',
+      pp_confirm_cod: 'Confirm Order',
+      pp_confirm_ip: 'Confirm Payment',
+      /* Run 39: admin order panel — screenshot, verification, delivery fee, WhatsApp */
+      ad_od_proof_h: 'Payment screenshot',
+      ad_od_proof_none: 'No payment screenshot uploaded',
+      ad_od_proof_view: 'View screenshot',
+      ad_od_proof_uploaded_at: 'Uploaded',
+      ad_od_proof_delete: 'Delete screenshot',
+      ad_od_proof_delete_confirm: 'The screenshot will be PERMANENTLY removed from Storage. This cannot be undone. Only this order\u2019s screenshot is deleted.',
+      ad_od_proof_deleted: 'Screenshot deleted from Storage and the order reference cleared.',
+      ad_od_proof_delete_fail: 'Deletion failed \u2014 the reference was kept. Please try again.',
+      ad_od_proof_view_fail: 'The screenshot could not be opened.',
+      ad_od_fee_h: 'Delivery fee (EGP)',
+      ad_od_fee_apply: 'Update fee',
+      ad_od_fee_ok: 'Delivery fee updated ({a} \u2192 {b}). Final total: {c}.',
+      ad_od_fee_invalid: 'Enter a valid non-negative amount.',
+      ad_od_fee_proof_warn: 'A payment screenshot was already uploaded against the previous total ({a}). Handle the correction with the customer.',
+      ad_od_fee_remaining: 'COD remaining balance: {a} \u2192 {b}',
+      ad_od_verify: 'Mark payment verified',
+      ad_od_verify_confirm: 'Mark this order as PAID after verifying the transfer? The screenshot stays stored.',
+      ad_od_verify_done: 'Payment verified.',
+      ad_od_wa: 'WhatsApp confirmation',
+      /* Run 39: WhatsApp confirmation message pieces (built from SAVED order data) */
+      wa_cf_hello: 'Hello {name},',
+      wa_cf_confirmed: 'Your Khayal order #{num} has been confirmed!',
+      wa_cf_items_h: 'Order details:',
+      wa_cf_sub: 'Subtotal',
+      wa_cf_disc: 'Discount',
+      wa_cf_fee: 'Delivery fee',
+      wa_cf_total: 'Final Total',
+      wa_cf_method: 'Payment method',
+      wa_cf_deposit: 'Deposit paid in advance: {m} \u2014 remaining on delivery: {m2}',
+      wa_cf_thanks: 'Thank you for shopping with Khayal!'
+      /* Run 39: InstaPay panel wording follows the new flow */
+      ip_full_note_r39: 'Transfer the FULL order amount to the address above through InstaPay. Your screenshot is uploaded in the confirmation popup after you click Place Order. The order is recorded with payment status "Unpaid" until the store verifies the transfer.',
       cf_instapay_pending: 'Unpaid \u2014 transfer the full amount via InstaPay using the checkout instructions. The store verifies the transfer manually.',
       ad_set_instapay_h: 'InstaPay payment (optional method)',
       ad_set_instapay_enable: 'Offer InstaPay at checkout',
@@ -200,13 +251,13 @@
       ad_set_instapay_hint: 'Shown at checkout when a customer selects InstaPay. The customer transfers the FULL order amount \u2014 there is no deposit system. Saving is verified against Supabase before success is shown.',
       ad_set_migration_missing_ip: 'The connected database is missing the instapay_* settings columns \u2014 run "NO PUBLISH Migration - InstaPay Payment Settings.sql" once, then reload this page.',
       /* Run 37: optional 30% COD deposit (checkout side) */
-      cd_panel_title: 'Cash on delivery \u2014 30% deposit required',
-      cd_explain: 'This store requires a 30% deposit for cash-on-delivery orders. Transfer the deposit to the store\u2019s InstaPay address below (use your order number as the reference once the order is placed) and pay the remaining amount in cash when your order arrives.',
+      cd_panel_title: 'Cash on delivery \u2014 deposit required',
+      cd_explain: 'This store requires a deposit (a percentage of your order total, configured by the store) for cash-on-delivery orders. Transfer the deposit to the store\u2019s InstaPay address below (use your order number as the reference) and pay the remaining amount in cash when your order arrives.',
       cd_total: 'Order total',
-      cd_deposit: 'Deposit to transfer now (30%)',
+      cd_deposit: 'Deposit to transfer now',
       cd_remaining: 'Paid in cash on delivery',
-      cd_transfer_note: 'No screenshot upload is needed to place the order \u2014 transfer the deposit after ordering and the store confirms it manually.',
-      cd_summary_deposit: 'COD deposit (30%)',
+      cd_transfer_note: 'When you click Place Order, a confirmation popup opens where you upload the payment screenshot of the deposit transfer. The store verifies it manually \u2014 the order stays unpaid until then.',
+      cd_summary_deposit: 'COD deposit',
       cd_summary_remaining: 'Due on delivery (cash)',
       /* Run 37: WhatsApp order sharing (confirm page) */
       cf_wa_btn: 'Send order via WhatsApp',
@@ -1186,6 +1237,57 @@
       ip_full_note: 'حوّلي كامل مبلغ الطلب إلى العنوان أعلاه عبر انستاباي. يُسجَّل الطلب بحالة دفع «غير مدفوع» حتى يقوم المتجر بالتحقق من التحويل. لا يوجد عربون ولا حاجة لأي لقطة شاشة.',
       ip_need_config: 'لم يتم الإعداد بعد \u2014 يجب على المتجر إضافة عنوان انستاباي من لوحة التحكم \u2192 الإعدادات.',
       ip_default_instructions: 'افتحي تطبيق البنك أو انستاباي، اختاري «تحويل إلى عنوان انستاباي»، أدخلي العنوان وكامل المبلغ ثم أكّدي. استخدمي رقم الطلب كمرجع للتحويل.',
+      /* Run 39: نافذتا تأكيد لقطة الشاشة (عربون الدفع عند الاستلام + انستاباي) */
+      pp_title_cod: 'تأكيد عربون الدفع عند الاستلام',
+      pp_explain_cod: 'اختِرتِ الدفع عند الاستلام. يلزم عربون بنسبة {pct}% من إجمالي طلبك قبل تنفيذ الطلب. من فضلكِ حوّلي العربون عبر انستاباي وارفعي لقطة شاشة لعملية التحويل بالأسفل.',
+      pp_title_ip: 'أكملي الدفع عبر انستاباي',
+      pp_explain_ip: 'من فضلكِ حوّلي كامل مبلغ الطلب عبر انستاباي وارفعي لقطة شاشة عملية التحويل بالأسفل. يقوم المتجر بالتحقق من التحويل وتأكيد الطلب.',
+      pp_row_total: 'إجمالي الطلب',
+      pp_row_deposit: 'العربون المطلوب تحويله الآن ({pct}%)',
+      pp_row_remaining: 'المتبقي \u2014 يُدفع نقداً عند الاستلام',
+      pp_row_amount: 'المبلغ المطلوب تحويله',
+      pp_upload_label: 'ارفعي لقطة شاشة عملية الدفع',
+      pp_upload_hint: 'JPG أو PNG أو WebP \u00b7 حتى 5 ميجابايت',
+      pp_err_type: 'صيغة الملف غير مدعومة \u2014 من فضلكِ ارفعي صورة JPG أو PNG أو WebP.',
+      pp_err_size: 'حجم الملف أكبر من 5 ميجابايت \u2014 من فضلكِ ارفعي صورة أصغر.',
+      pp_err_nofile: 'من فضلكِ ارفعي لقطة شاشة عملية الدفع أولاً.',
+      pp_err_upload: 'فشل رفع لقطة الشاشة. من فضلكِ حاولي مرة أخرى.',
+      pp_uploading: 'جارٍ رفع لقطة الشاشة\u2026',
+      pp_confirm_cod: 'تأكيد الطلب',
+      pp_confirm_ip: 'تأكيد الدفع',
+      /* Run 39: لوحة الطلبات — لقطة الشاشة والتحقق ورسوم التوصيل وواتساب */
+      ad_od_proof_h: 'لقطة شاشة عملية الدفع',
+      ad_od_proof_none: 'لا توجد لقطة شاشة مرفوعة',
+      ad_od_proof_view: 'عرض لقطة الشاشة',
+      ad_od_proof_uploaded_at: 'تاريخ الرفع',
+      ad_od_proof_delete: 'حذف لقطة الشاشة',
+      ad_od_proof_delete_confirm: 'سيتم حذف لقطة الشاشة نهائياً من التخزين ولا يمكن التراجع. تُحذف لقطة هذا الطلب فقط.',
+      ad_od_proof_deleted: 'تم حذف لقطة الشاشة من التخزين وتصفير مرجع الطلب.',
+      ad_od_proof_delete_fail: 'فشل الحذف \u2014 تم الإبقاء على المرجع. حاولي مرة أخرى.',
+      ad_od_proof_view_fail: 'تعذر فتح لقطة الشاشة.',
+      ad_od_fee_h: 'رسوم التوصيل (ج.م)',
+      ad_od_fee_apply: 'تحديث الرسوم',
+      ad_od_fee_ok: 'تم تحديث رسوم التوصيل ({a} \u2192 {b}). الإجمالي النهائي: {c}.',
+      ad_od_fee_invalid: 'أدخلي مبلغاً صحيحاً غير سالب.',
+      ad_od_fee_proof_warn: 'توجد لقطة شاشة مرفوعة على الإجمالي السابق ({a}). عالجي التعديل مع العميلة.',
+      ad_od_fee_remaining: 'المتبقي عند الاستلام: {a} \u2192 {b}',
+      ad_od_verify: 'تأكيد الدفع',
+      ad_od_verify_confirm: 'تسجيل الطلب كمدفوع بعد التحقق من التحويل؟ تبقى لقطة الشاشة محفوظة.',
+      ad_od_verify_done: 'تم تأكيد الدفع.',
+      ad_od_wa: 'رسالة تأكيد واتساب',
+      /* Run 39: أجزاء رسالة تأكيد واتساب (تُبنى من بيانات الطلب المحفوظة) */
+      wa_cf_hello: 'مرحباً {name}،',
+      wa_cf_confirmed: 'تم تأكيد طلبك رقم #{num} من خَيَال!',
+      wa_cf_items_h: 'تفاصيل الطلب:',
+      wa_cf_sub: 'الإجمالي الفرعي',
+      wa_cf_disc: 'الخصم',
+      wa_cf_fee: 'رسوم التوصيل',
+      wa_cf_total: 'الإجمالي النهائي',
+      wa_cf_method: 'طريقة الدفع',
+      wa_cf_deposit: 'العربون المدفوع مقدماً: {m} \u2014 المتبقي عند الاستلام: {m2}',
+      wa_cf_thanks: 'شكراً لتسوقك من خَيَال!'
+      /* Run 39: صياغة لوحة انستاباي وفق المسار الجديد */
+      ip_full_note_r39: 'حوّلي كامل مبلغ الطلب إلى العنوان أعلاه عبر انستاباي. تُرفع لقطة الشاشة في نافذة التأكيد بعد الضغط على «إتمام الطلب». يُسجَّل الطلب بحالة دفع «غير مدفوع» حتى يقوم المتجر بالتحقق من التحويل.',
       cf_instapay_pending: 'غير مدفوع \u2014 حوّلي كامل المبلغ عبر انستاباي وفق تعليمات الدفع. يتم التحقق من التحويل يدوياً من المتجر.',
       ad_set_instapay_h: 'الدفع عبر انستاباي (طريقة اختيارية)',
       ad_set_instapay_enable: 'إظهار انستاباي عند الدفع',
@@ -1196,12 +1298,12 @@
       ad_set_instapay_hint: 'تظهر عند الدفع عندما يختار العميل انستاباي. العميل يحوّل كامل مبلغ الطلب \u2014 لا يوجد نظام عربون. يتم التحقق من نجاح الحفظ في Supabase قبل إظهار رسالة النجاح.',
       ad_set_migration_missing_ip: 'قاعدة البيانات المتصلة تفتقد أعمدة instapay_* \u2014 شغّلي ملف «NO PUBLISH Migration - InstaPay Payment Settings.sql» مرة واحدة ثم أعيدي تحميل الصفحة.',
       /* Run 37: عربون الدفع عند الاستلام الاختياري (واجهة الشراء) */
-      cd_panel_title: 'الدفع عند الاستلام \u2014 مطلوب عربون 30%',
-      cd_explain: 'يشترط المتجر عربوناً بنسبة 30% على طلبات الدفع عند الاستلام. حوّلي العربون إلى عنوان انستاباي الخاص بالمتجر أدناه (استخدمي رقم الطلب كمرجع بعد تأكيد الطلب) وادفعي المبلغ المتبقي نقداً عند وصول الطلب.',
+      cd_panel_title: 'الدفع عند الاستلام \u2014 مطلوب عربون',
+      cd_explain: 'يشترط المتجر عربوناً (نسبة من إجمالي طلبك يحددها المتجر) على طلبات الدفع عند الاستلام. حوّلي العربون إلى عنوان انستاباي الخاص بالمتجر أدناه (استخدمي رقم الطلب كمرجع) وادفعي المبلغ المتبقي نقداً عند وصول الطلب.',
       cd_total: 'إجمالي الطلب',
-      cd_deposit: 'العربون المطلوب تحويله الآن (30%)',
+      cd_deposit: 'العربون المطلوب تحويله الآن',
       cd_remaining: 'يُدفع نقداً عند الاستلام',
-      cd_transfer_note: 'لا حاجة لرفع أي لقطة شاشة لتأكيد الطلب \u2014 حوّلي العربون بعد إتمام الطلب ويقوم المتجر بتأكيده يدوياً.',
+      cd_transfer_note: 'عند الضغط على «إتمام الطلب» تُفتح نافذة تأكيد ترفعين فيها لقطة شاشة عملية تحويل العربون. يقوم المتجر بالتحقق منها يدوياً \u2014 ويبقى الطلب غير مدفوع حتى ذلك الحين.',
       cd_summary_deposit: 'عربون الدفع عند الاستلام (30%)',
       cd_summary_remaining: 'المتبقي عند الاستلام (نقداً)',
       /* Run 37: مشاركة الطلب عبر واتساب (صفحة التأكيد) */
@@ -2045,7 +2147,14 @@
   function apply(root) {
     var scope = root || document;
     scope.querySelectorAll('[data-i18n]').forEach(function (el) {
-      el.textContent = t(el.getAttribute('data-i18n'));
+      var resolved = t(el.getAttribute('data-i18n'));
+      /* Run 39 guard: a MISSING translation (the key itself came back)
+         never overwrites the element — raw internal keys can never be
+         shown to a customer. This covers file-skew deployments where an
+         older translations.js is served next to newer markup. */
+      if (resolved !== el.getAttribute('data-i18n')) {
+        el.textContent = resolved;
+      }
     });
     scope.querySelectorAll('[data-i18n-ph]').forEach(function (el) {
       el.setAttribute('placeholder', t(el.getAttribute('data-i18n-ph')));

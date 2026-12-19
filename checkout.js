@@ -270,6 +270,12 @@
   }
 
   /* ---------- submission ---------- */
+  function resetSubmit() {
+    submitting = false;
+    var btn = document.getElementById('place-order');
+    if (btn) { btn.disabled = false; btn.textContent = I.t('co_place'); }
+  }
+
   function placeOrder() {
     if (submitting) return;
     if (!validate()) {
@@ -286,18 +292,11 @@
       return;
     }
 
-    var btn = document.getElementById('place-order');
-    submitting = true;
-    btn.disabled = true;
-    btn.textContent = I.t('co_placing') + '\u2026';
-
-    var method = document.querySelector('input[name="payment"]:checked').value;
-    /* Run 29: card options are disabled on the live deployment until a
-       real gateway is configured — this guard makes the disabled state
-       authoritative even if the markup was tampered with. In demo mode
-       the clearly-labelled simulation proceeds. */
+    var method = (document.querySelector('input[name="payment"]:checked') || {}).value;
+    /* Run 39: the card gate follows the admin prototype setting — the
+       disabled state stays authoritative even if the markup changed. */
     var cardMethod = method === 'visa' || method === 'mastercard' || method === 'meeza';
-    if (cardMethod && DB.mode !== 'demo') {
+    if (cardMethod && !cardSimAllowed) {
       UI.toast(I.t('pay_card_not_live'), 'error');
       return;
     }
@@ -307,11 +306,33 @@
     if (method === 'instapay' && !((ipSettings && ipSettings.instapay_address) || '')) {
       fillInstapayPanel();
       UI.toast(I.t('ip_need_config'), 'error');
-      submitting = false;
-      btn.disabled = false;
-      btn.textContent = I.t('co_place');
       return;
     }
+    /* Run 39: method-specific CONFIRMATION popups BEFORE any order is
+       submitted. COD with the deposit feature enabled -> deposit
+       confirmation with a MANDATORY screenshot. InstaPay -> full-amount
+       payment confirmation with a MANDATORY screenshot. Every other
+       path (COD with the feature off, cards in prototype mode) submits
+       directly, exactly as before. */
+    if (method === 'instapay') {
+      openProofModal('instapay');
+      return;
+    }
+    if (method === 'cod' && codEnabled) {
+      openProofModal('cod');
+      return;
+    }
+    submitOrder(null, null);
+  }
+
+  function submitOrder(proofPath, requestId) {
+    if (submitting) return;
+    var btn = document.getElementById('place-order');
+    submitting = true;
+    btn.disabled = true;
+    btn.textContent = I.t('co_placing') + '\u2026';
+
+    var method = (document.querySelector('input[name="payment"]:checked') || {}).value;
     var payload = {
       items: rows.map(function (r) {
         var line = { product_id: r.p.id, quantity: r.qty };
@@ -333,22 +354,29 @@
          there). The browser only forwards the code as a lookup key. */
       coupon_code: appliedCoupon ? appliedCoupon.code : ''
     };
+    if (proofPath) {
+      /* Run 39: the screenshot REFERENCE travels to create_order, which
+         re-verifies it server-side (existence, MIME, size, and binding
+         to THIS client_request_id). No amount is ever sent. The order
+         is created 'unpaid' — the screenshot never marks it paid. */
+      payload.payment = { proof_path: proofPath };
+      payload.client_request_id = requestId;
+    }
 
     DB.createOrder(payload).then(function (order) {
       sessionStorage.setItem('blush_last_order', JSON.stringify(order));
       if (method === 'cod' || method === 'instapay') {
-        /* COD: paid in cash on delivery. InstaPay (Run 36): the order is
-           created with payment_status 'unpaid' — the customer transfers
-           the FULL amount using the checkout instructions and the store
-           verifies the transfer manually in Admin → Orders. No deposit,
-           no screenshot, no automatic approval. */
+        /* COD: paid in cash on delivery. InstaPay (Run 36 + Run 39): the
+           screenshot is already uploaded and verified server-side; the
+           order is created with payment_status 'unpaid' and the store
+           verifies the transfer manually in Admin → Orders. */
         UI.Cart.clear();
         window.location.href = 'order-confirm.html?order=' + encodeURIComponent(order.order_number);
         return;
       }
-      /* Online payment: clearly-labelled simulation — DEMO MODE ONLY
-         (the live deployment never reaches this branch: card options
-         are disabled and guarded above until a real gateway exists). */
+      /* Online payment: clearly-labelled simulation — allowed on the
+         live deployment ONLY while the admin prototype setting is on
+         (Run 39). No real card data exists anywhere in this flow. */
       return UI.confirm({
         title: I.t('sim_title'),
         text: I.t('sim_text') + '\n\n' + I.t('cf_number') + ': ' + order.order_number + ' \u00b7 ' + UI.money(order.total),
@@ -376,9 +404,7 @@
           });
       });
     }).catch(function (err) {
-      submitting = false;
-      btn.disabled = false;
-      btn.textContent = I.t('co_place');
+      resetSubmit();
       var msg = err && err.message ? err.message : I.t('error_generic');
       UI.toast(I.t('co_err_generic', { msg: msg }), 'error');
       /* Stock may have changed server-side — refresh what we know. */
@@ -386,26 +412,48 @@
     });
   }
 
-  /* Run 29: on the LIVE deployment the card options are disabled with
-     an honest "not available yet" notice; COD is the default. Demo mode
-     keeps the card simulation enabled for end-to-end testing. */
-  (function gateCardMethods() {
+  /* Run 39: card availability FOLLOWS the admin prototype setting
+     (site_settings.payment_simulation — "Enable simulated card
+     payments (prototype only)"). ROOT CAUSE of the stuck cards: the
+     old gate disabled the three card options UNCONDITIONALLY on the
+     live deployment, ignoring the setting entirely. Now:
+       - prototype ENABLED -> Visa / Mastercard / Meeza are selectable
+         (mouse + keyboard), the selection is highlighted by the same
+         markup state, and checkout proceeds through the labelled
+         simulation;
+       - prototype DISABLED -> the cards stay unavailable with the
+         honest "not available yet" notice, and the prototype notice is
+         removed entirely (never shown while the feature is off);
+       - demo mode -> the labelled simulation stays allowed. */
+  var cardSimAllowed = false;
+  function applyCardGate(s) {
+    cardSimAllowed = DB.mode === 'demo' || !!(s && s.payment_simulation === true);
     var cardInputs = document.querySelectorAll('input[name="payment"][value="visa"],input[name="payment"][value="mastercard"],input[name="payment"][value="meeza"]');
-    if (DB.mode === 'demo') return; /* labelled simulation allowed */
     cardInputs.forEach(function (inp) {
-      inp.disabled = true;
-      inp.checked = false;
+      inp.disabled = !cardSimAllowed;
+      if (!cardSimAllowed) inp.checked = false;
     });
-    var cod = document.querySelector('input[name="payment"][value="cod"]');
-    if (cod) cod.checked = true;
+    if (!cardSimAllowed) {
+      var cur = document.querySelector('input[name="payment"]:checked');
+      if (!cur || cur.value === 'visa' || cur.value === 'mastercard' || cur.value === 'meeza') {
+        var cod = document.querySelector('input[name="payment"][value="cod"]');
+        if (cod) cod.checked = true;
+      }
+    }
+    var sim = document.getElementById('sim-notice');
+    if (sim) sim.hidden = !cardSimAllowed;
     var note = document.getElementById('card-flow-note');
     if (note) {
-      /* the note carries data-i18n="co_card_note"; I.apply() would overwrite
-         the honest notice on every rerender — drop the binding */
+      /* the note carries data-i18n="co_card_note"; I.apply() would
+         overwrite the JS-controlled text on every rerender — drop the
+         binding and keep control here */
       note.removeAttribute('data-i18n');
-      note.textContent = I.t('pay_card_not_live');
+      note.hidden = cardSimAllowed;
+      note.textContent = I.t(cardSimAllowed ? 'co_card_note' : 'pay_card_not_live');
     }
-  })();
+  }
+  applyCardGate(null); /* synchronous default: live cards disabled until settings arrive */
+  DB.getSettings().then(applyCardGate).catch(function () { /* stay disabled */ });
   UI.boot({ rerender: function () {
     var sel = document.getElementById('f-gov');
     var current = sel.value;
@@ -482,7 +530,10 @@
          deposit split (display only; server computes the amounts). */
       var v = this.value;
       var isCard = v === 'visa' || v === 'mastercard' || v === 'meeza';
-      document.getElementById('card-flow-note').hidden = !isCard;
+      /* Run 39: the card note is JS-controlled by the prototype gate —
+         when the prototype is on, the global sim-notice (not this hint)
+         carries the notice; when off, the honest unavailable message. */
+      document.getElementById('card-flow-note').hidden = !isCard || cardSimAllowed;
       document.getElementById('instapay-panel').hidden = v !== 'instapay';
       if (v === 'instapay') fillInstapayPanel();
       updateCodDeposit(lastTotal, null);
@@ -582,6 +633,137 @@
       copyText(document.getElementById(p[1]).textContent);
     });
   });
+
+  /* ---------- Run 39: payment-screenshot confirmation modal ----------
+     ONE shared popup for two flows:
+       * COD + deposit feature enabled -> "Confirm your COD deposit"
+         (deposit split from LIVE settings, InstaPay address, copy
+         button, MANDATORY screenshot);
+       * InstaPay -> "Complete Your InstaPay Payment" (FULL total, same
+         mandatory screenshot).
+     The confirm button stays disabled until a valid file is chosen
+     (JPG/PNG/WebP, 5 MB — the same limits the Storage bucket enforces
+     server-side). On confirm the file is WebP-converted (BB_WEBP proof
+     profile) and uploaded to the PRIVATE payment-proofs bucket under
+     orders/<client_request_id>.webp; create_order then re-verifies the
+     object, its MIME/size and its binding to THIS order attempt before
+     inserting the order (payment_status 'unpaid' — a screenshot never
+     marks an order paid). Cancel never submits anything. */
+  var ppState = { kind: null, requestId: null, file: null, busy: false };
+  var ppUrl = null;
+  function codDepositPct() {
+    return Number((codSettings && codSettings.cod_deposit_percentage) || 30);
+  }
+  function ppSetErr(msg) {
+    var el = document.getElementById('pp-file-err');
+    if (el) { el.textContent = msg || ''; el.classList.toggle('show', !!msg); }
+  }
+  function openProofModal(kind) {
+    ppState = { kind: kind, requestId: DB.newRequestId(), file: null, busy: false };
+    var s = kind === 'cod' ? (codSettings || {}) : (ipSettings || {});
+    var split = kind === 'cod' ? codDepositOf(lastTotal) : null;
+    document.getElementById('pp-title').textContent =
+      I.t(kind === 'cod' ? 'pp_title_cod' : 'pp_title_ip');
+    document.getElementById('pp-explain').textContent = kind === 'cod'
+      ? I.t('pp_explain_cod', { pct: String(codDepositPct()) })
+      : I.t('pp_explain_ip');
+    document.getElementById('pp-total-label').textContent =
+      I.t(kind === 'cod' ? 'pp_row_total' : 'pp_row_amount');
+    document.getElementById('pp-total').textContent = UI.money(lastTotal);
+    document.getElementById('pp-row-deposit').hidden = kind !== 'cod';
+    document.getElementById('pp-row-remaining').hidden = kind !== 'cod';
+    if (kind === 'cod' && split) {
+      document.getElementById('pp-deposit-label').textContent =
+        I.t('pp_row_deposit', { pct: String(codDepositPct()) });
+      document.getElementById('pp-deposit').textContent = UI.money(split.deposit);
+      document.getElementById('pp-remaining').textContent = UI.money(split.remaining);
+    }
+    var addr = s.instapay_address || '';
+    var hold = s.instapay_holder || '';
+    var instr = I.lang === 'ar' ? (s.instapay_instructions_ar || '') : (s.instapay_instructions_en || '');
+    document.getElementById('pp-address').textContent = addr || I.t('ip_need_config');
+    document.getElementById('pp-holder').textContent = hold || '\u2014';
+    document.getElementById('pp-instructions').textContent =
+      instr || I.t('ip_default_instructions');
+    document.getElementById('pp-copy-address').disabled = !addr;
+    var fi = document.getElementById('pp-file');
+    fi.value = '';
+    ppSetErr('');
+    document.getElementById('pp-preview').hidden = true;
+    document.getElementById('pp-preview-img').removeAttribute('src');
+    if (ppUrl) { try { URL.revokeObjectURL(ppUrl); } catch (e) { /* noop */ } ppUrl = null; }
+    var confirmBtn = document.getElementById('pp-confirm');
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = I.t(kind === 'cod' ? 'pp_confirm_cod' : 'pp_confirm_ip');
+    document.body.classList.add('no-scroll');
+    document.getElementById('pp-backdrop').hidden = false;
+  }
+  function closeProofModal() {
+    document.getElementById('pp-backdrop').hidden = true;
+    document.body.classList.remove('no-scroll');
+    if (ppUrl) { try { URL.revokeObjectURL(ppUrl); } catch (e) { /* noop */ } ppUrl = null; }
+  }
+  (function wireProofModal() {
+    var backdrop = document.getElementById('pp-backdrop');
+    if (!backdrop) return;
+    document.getElementById('pp-file').addEventListener('change', function () {
+      var prev = document.getElementById('pp-preview');
+      var img = document.getElementById('pp-preview-img');
+      var confirmBtn = document.getElementById('pp-confirm');
+      if (ppUrl) { try { URL.revokeObjectURL(ppUrl); } catch (e) { /* noop */ } ppUrl = null; }
+      ppState.file = this.files && this.files[0] ? this.files[0] : null;
+      if (!ppState.file) {
+        prev.hidden = true; img.removeAttribute('src'); ppSetErr('');
+        confirmBtn.disabled = true; return;
+      }
+      var okType = ppState.file.type === 'image/jpeg' ||
+        ppState.file.type === 'image/png' || ppState.file.type === 'image/webp';
+      if (!okType) {
+        ppState.file = null; prev.hidden = true; img.removeAttribute('src');
+        this.value = ''; ppSetErr(I.t('pp_err_type'));
+        confirmBtn.disabled = true; return;
+      }
+      if (ppState.file.size > 5 * 1024 * 1024) {
+        ppState.file = null; prev.hidden = true; img.removeAttribute('src');
+        this.value = ''; ppSetErr(I.t('pp_err_size'));
+        confirmBtn.disabled = true; return;
+      }
+      ppSetErr('');
+      ppUrl = URL.createObjectURL(ppState.file);
+      img.src = ppUrl;
+      prev.hidden = false;
+      confirmBtn.disabled = false;
+    });
+    document.getElementById('pp-cancel').addEventListener('click', closeProofModal);
+    backdrop.addEventListener('click', function (e) { if (e.target === backdrop) closeProofModal(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !backdrop.hidden) closeProofModal();
+    });
+    document.getElementById('pp-copy-address').addEventListener('click', function () {
+      copyText(document.getElementById('pp-address').textContent);
+    });
+    document.getElementById('pp-confirm').addEventListener('click', function () {
+      if (ppState.busy) return;
+      if (!ppState.file) { ppSetErr(I.t('pp_err_nofile')); return; }
+      var btn = this;
+      ppState.busy = true;
+      btn.disabled = true;
+      var prevLabel = btn.textContent;
+      btn.textContent = I.t('pp_uploading');
+      DB.uploadPaymentProof(ppState.file, ppState.requestId).then(function (path) {
+        closeProofModal();
+        submitOrder(path, ppState.requestId);
+      }).catch(function (err) {
+        ppState.busy = false;
+        btn.disabled = false;
+        btn.textContent = prevLabel;
+        var msg = err && err.message ? err.message : '';
+        ppSetErr(/type/i.test(msg) ? I.t('pp_err_type')
+          : /larger|5 MB|size/i.test(msg) ? I.t('pp_err_size')
+          : I.t('pp_err_upload'));
+      });
+    });
+  })();
 
   render();
 })();
