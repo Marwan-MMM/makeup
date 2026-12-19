@@ -900,6 +900,38 @@
       client_request_id: payload.client_request_id || genUuid()
     };
 
+    /* Run 39 (POST-DELIVERY hardening): direct-RPC fallback — ONE
+       implementation shared by all three bail-out paths below (function
+       missing, network failure, stale-function proof drop). create_order
+       is granted to anon and re-validates EVERYTHING server-side; the
+       anon key never gains more than this function allows. */
+    function rpcCreateOrder() {
+      return client.rpc('create_order', {
+        p_items: body.items,
+        p_customer: body.customer,
+        p_payment_method: body.payment_method,
+        p_client_request_id: body.client_request_id,
+        p_payment: body.payment,
+        p_coupon_code: body.coupon_code || null
+      }).then(function (r) {
+        if (r.error) throw new Error(r.error.message);
+        return r.data;
+      });
+    }
+    /* POST-DELIVERY FIX (field report: "screenshot required" despite an
+       uploaded screenshot). An Edge Function deployed BEFORE Run 39
+       silently drops the payment reference — the Run 37-era version had
+       no screenshot flow at all — so create_order receives p_payment
+       NULL and raises "A payment screenshot is required…". The browser
+       KNOWS it attached a proof: when the function's error says exactly
+       that, retry ONCE through the direct RPC path, which always
+       forwards p_payment. The retry fires ONLY when a proof was really
+       attached (without one the error is genuine and must surface
+       unchanged), and client_request_id keeps it idempotent. */
+    function staleProofDrop(msg) {
+      return !!msg && /A payment screenshot is required/.test(msg);
+    }
+
     /* Primary path: the create-order Edge Function (service role stays server-side). */
     return fetch(URL + '/functions/v1/' + ORDER_FN, {
       method: 'POST',
@@ -913,37 +945,21 @@
       if (res.status === 404 || res.status === 401) {
         /* Edge Function not deployed — fall back to the protected
            create_order database function directly. */
-        return client.rpc('create_order', {
-          p_items: body.items,
-          p_customer: body.customer,
-          p_payment_method: body.payment_method,
-          p_client_request_id: body.client_request_id,
-          p_payment: body.payment,
-          p_coupon_code: body.coupon_code || null
-        }).then(function (r) {
-          if (r.error) throw new Error(r.error.message);
-          return r.data;
-        });
+        return rpcCreateOrder();
       }
       return res.json().then(function (json) {
-        if (!res.ok) throw new Error(json && json.error ? json.error : 'Order failed');
+        if (!res.ok) {
+          var msg = json && json.error ? String(json.error) : 'Order failed';
+          if (body.payment && body.payment.proof_path && staleProofDrop(msg)) {
+            return rpcCreateOrder();
+          }
+          throw new Error(msg);
+        }
         return json.order || json;
       });
     }).catch(function (err) {
       /* Network-level failure of the fetch itself: try the RPC path. */
-      if (err instanceof TypeError) {
-        return client.rpc('create_order', {
-          p_items: body.items,
-          p_customer: body.customer,
-          p_payment_method: body.payment_method,
-          p_client_request_id: body.client_request_id,
-          p_payment: body.payment,
-          p_coupon_code: body.coupon_code || null
-        }).then(function (r) {
-          if (r.error) throw new Error(r.error.message);
-          return r.data;
-        });
-      }
+      if (err instanceof TypeError) return rpcCreateOrder();
       throw err;
     });
   }

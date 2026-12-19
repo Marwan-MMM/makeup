@@ -90,3 +90,18 @@ See the changelog entry "Run 39 — ROOT CAUSES" (card gate ignored the setting;
 **Fix:** both commas restored. **Regression guard added:** the r39 source suite now LOADS `translations.js` in a Node VM (EN + AR, browser-stubbed) and asserts `window.I18N` boots and every Run 39 key resolves to real text — the negative test reproduced the EXACT field error before the fix; after the fix the suite is 50/50. All suites re-run green (r39 50/50, r38 26/26, r37 28/28). DEPLOY READY re-synced and `Khayal-Run-39.zip` rebuilt (sha256 `ee7ce62b…`, 141 files, deployed-copy syntax + commas verified inside the zip).
 
 **Action required:** re-upload the corrected `translations.js` — or the whole `DEPLOY READY - UPLOAD THESE FILES ONLY/` folder (recommended). No SQL or Edge Function change; the migration/verification steps in sections 10–14 are unchanged.
+
+## POST-DELIVERY FIX 2 (2026-12-19): "screenshot required" despite an uploaded screenshot
+
+**Reported:** both confirmation popups accepted the screenshot, then the order failed with `We could not place your order. A payment screenshot is required: …` (InstaPay + COD-deposit variants).
+
+**Diagnosis (deployment, not code):** every repo layer was verified correct — the browser sends `payment.proof_path` (checkout.js → supabase-client.js), the Edge Function SOURCE forwards `p_payment` (index.ts:135), and `create_order`'s proof enforcement + exact message texts are proven by the SQL suite (40/40 on PGlite). The two toasts the customer saw can only be raised by the NEW `create_order` — so the migration WAS executed — with `p_payment` NULL. The signature (`p_payment jsonb default null`) plus the pinned messages identify the one possible cause: the STILL-DEPLOYED Run 37-era `create-order` Edge Function, which had no screenshot flow and omits `p_payment` entirely. The SQL guide's redeploy step was skipped or silently failed.
+
+**Fixes shipped:**
+1. **Storefront self-healing** (`supabase-client.js`): one shared `rpcCreateOrder` helper backs all three RPC bail-out paths; when the Edge Function answers exactly "A payment screenshot is required…" while the client knows it attached a proof, it retries ONCE through the direct `create_order` RPC — which always forwards `p_payment` and is anon-granted; `client_request_id` keeps the retry idempotent. The retry never fires without an attached proof, so genuine validation errors surface unchanged.
+2. **Docs:** symptom-matched warning boxes in the SQL guide (§0-quinquies step 3) and the deployment checklist (step 2): symptom match = redeploy skipped/failed; verify with `npx supabase functions list` + one test InstaPay order.
+3. **Tests:** the exact server messages are pinned in the SQL suite (T2/T4) so future wording changes can't silently break the fallback; new S10 source block pins the helper + guard wiring.
+
+**Verification:** all suites re-run green — r39 source **54/54** (incl. T0 VM boot guard + S10), r39 SQL behavioral **40/40** (incl. exact-message pins), r38 **26/26**, r37 **28/28**. DEPLOY READY re-synced; zip rebuilt.
+
+**Action required:** re-upload the refreshed `DEPLOY READY - UPLOAD THESE FILES ONLY/` (self-healing ships immediately) **and** redeploy the create-order Edge Function from the zip — that restores the supported primary path; the checklist step 2 warning now names the exact symptom to watch for.
